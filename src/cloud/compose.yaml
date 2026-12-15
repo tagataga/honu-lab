@@ -1,0 +1,52 @@
+name: partlab
+services:
+  omr:
+    build: ./build
+    image: partlab-omr:5.11.0
+    restart: unless-stopped
+    init: true
+    cpus: "1.0"
+    mem_limit: 3g
+    memswap_limit: 3g
+    pids_limit: 192
+    read_only: true
+    user: "10001:10001"
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=600m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      internal:
+        ipv4_address: 172.28.60.3
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:17644/api/ready').then(r=>r.json()).then(v=>process.exit(v.ready?0:1))"]
+      interval: 60s
+      timeout: 6s
+      retries: 3
+      start_period: 8s
+    logging:
+      options: { max-size: "3m", max-file: "2" }
+  tunnel:
+    image: cloudflare/cloudflared@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    command: ["tunnel", "--no-autoupdate", "run", "--token-file", "/run/tunnel-token"]
+    volumes: ["./tunnel-token:/run/tunnel-token:ro"]
+    cpus: "0.30"
+    mem_limit: 192m
+    pids_limit: 80
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      outbound: {}
+      internal:
+        ipv4_address: 172.28.60.2
+    logging:
+      options: { max-size: "3m", max-file: "2" }
+networks:
+  outbound: {}
+  internal:
+    internal: true
+    ipam:
+      config: [{subnet: 172.28.60.0/28}]

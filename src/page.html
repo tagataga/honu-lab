@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Honu Lab · 海龟实验室 · 分声部排练室</title>
+<link rel="icon" href="data:image/svg+xml,ICONDATA">
+<style>/*STYLE*/</style></head>
+<body style="visibility:hidden">
+<header><div class="wrap bar">
+<div class="brand" title="海龟实验室"><!--TURTLE-->Honu Lab</div>
+<span class="tagline">分声部排练室</span>
+<nav>
+<label class="language"><i data-i="Globe" data-size="17"></i><b id="langValue"></b><i data-i="ChevronDown" data-size="13"></i>
+<select id="language" aria-label="界面语言"><option value="auto">跟随浏览器</option><option value="zh" lang="zh-CN">简体中文</option><option value="ja" lang="ja">日本語</option><option value="en" lang="en">English</option></select></label>
+<button id="help" title="使用帮助" aria-label="使用帮助"><i data-i="CircleHelp"></i><span>使用帮助</span></button>
+<div class="sep"></div>
+<div class="anchor"><button id="library" aria-label="示例曲库" aria-expanded="false"><i data-i="Library"></i><span>示例曲库</span><i data-i="ChevronDown" data-size="15"></i></button><div class="popup" id="examples" hidden></div></div>
+<button class="primary" id="import" aria-label="导入总谱"><i data-i="Upload"></i><b>导入总谱</b></button>
+</nav></div></header>
+<main class="wrap">
+<section class="hero">
+<div class="title"><h1 id="title"></h1><span id="source"></span></div>
+<div id="author"></div>
+<div class="meta"><span><i data-i="Music2" data-size="16"></i><b id="tempo"></b></span><span><i data-i="Metronome" data-size="17"></i><b id="meter"></b></span><span><i data-i="Layers" data-size="16"></i><b id="parts"></b></span><span><i data-i="AudioLines" data-size="16"></i><b id="bars"></b></span></div>
+<div id="modes" role="group" aria-label="谱面显示"><button id="rollBtn" aria-pressed="true"><i data-i="AudioLines" data-size="16"></i>音符图</button><button id="staffBtn" aria-pressed="false"><i data-i="Music2" data-size="16"></i>五线谱</button></div>
+</section>
+<section id="paper" hidden>
+<div class="paperbar"><i data-i="BookOpen"></i><strong id="paperName"></strong><button id="convert">识谱转换</button><button class="quiet" id="fold"></button><button id="closePaper" aria-label="移除对照谱" title="移除对照谱"><i data-i="X"></i></button></div>
+<div id="paperView"></div>
+<div id="quick"></div>
+</section>
+<section class="card" id="sheet" hidden>
+<div class="scoreTools"><strong id="sheetTitle">五线谱</strong><small id="sheetType"></small><button id="zoomOut" aria-label="缩小五线谱">−</button><button id="zoomIn" aria-label="放大五线谱">＋</button></div>
+<div id="sheetScroll"><div id="sheetMessage">正在排版五线谱…</div><div id="notation"></div><div id="barGlow" hidden></div><div id="beatLine" hidden></div></div>
+</section>
+<section id="mix" class="card">
+<div class="heading"><div class="mixHead"><div><i data-i="SlidersHorizontal" data-size="17"></i>声部混音</div><button id="reset" title="重置音量、音色和独奏/静音状态"><i data-i="RotateCcw" data-size="14"></i>重置</button></div>
+<div id="ruler" class="seekable"></div></div>
+<div id="tracks"></div>
+<div class="headArea"><div id="needle"></div></div>
+</section>
+<section id="player" class="card">
+<div id="progress"><time id="current">00:00</time><div class="seekline"><div id="loopZone" hidden></div><input id="seek" type="range" aria-label="播放进度" min="0" max="10000" value="0"></div><time id="total"></time></div>
+<div class="transport">
+<div class="tools"><div class="anchor"><button id="speed" class="quiet" title="播放速度" aria-label="播放速度" aria-expanded="false"><i data-i="Gauge"></i><b id="rate">1.0×</b><i data-i="ChevronDown" data-size="14"></i></button><div class="popup up" id="speeds" hidden></div></div><span class="measure"><span id="barNum"></span></span></div>
+<div class="controls">
+<button id="loop" title="设置小节循环" aria-label="设置小节循环" aria-pressed="false"><i data-i="Repeat2" data-size="21"></i></button>
+<button id="back" aria-label="上一小节" title="上一小节（←）"><i data-i="SkipBack" data-size="21"></i></button>
+<button id="play" aria-label="播放" title="播放（空格）"><i data-i="Play" data-size="26"></i></button>
+<button id="next" title="下一小节（→）" aria-label="下一小节"><i data-i="SkipForward" data-size="21"></i></button>
+<button id="met" title="节拍器" aria-label="节拍器" aria-pressed="false"><i data-i="Metronome" data-size="23"></i></button>
+</div>
+<div id="master"><button id="speaker" title="总静音" aria-label="总静音"><i data-i="Volume2" data-size="20"></i></button><input type="range" id="volume" value="76" aria-label="总音量"><span id="percent">76%</span></div>
+</div>
+</section>
+<footer><span><kbd>S</kbd> 独奏</span><span><kbd>M</kbd> 静音</span><em></em><span><kbd>Space</kbd> 播放 / 暂停</span><span><kbd>←</kbd><kbd>→</kbd> 切换小节</span></footer>
+</main>
+<dialog id="modal"><div class="dialogHead"><h2></h2><button id="close" aria-label="关闭"><i data-i="X" data-size="21"></i></button></div><div id="content"></div></dialog>
+<input type="file" id="file" accept=".xml,.musicxml,.mxl,.mid,.midi,.pdf,.png,.jpg,.jpeg,.webp" hidden>
+<div id="drop" hidden>松开以导入乐谱</div><div id="toast" role="status" hidden></div>
+<script>/*SCRIPT*/</script></body></html>

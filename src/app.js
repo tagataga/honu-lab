@@ -1,0 +1,851 @@
+import { tr, bindTranslations, setupLanguage } from "./i18n.js";
+import {
+  Globe,
+  CircleHelp,
+  Library,
+  ChevronDown,
+  Upload,
+  Music2,
+  Metronome,
+  Layers,
+  AudioLines,
+  BookOpen,
+  X,
+  SlidersHorizontal,
+  RotateCcw,
+  Gauge,
+  Repeat2,
+  SkipBack,
+  Play,
+  Pause,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  Check,
+  FileUp,
+  Piano,
+  Guitar,
+  Drum,
+  Music,
+  Wind,
+} from "lucide";
+import { example, demos, tones, readScore, locate } from "./scores.js";
+import { Player } from "./audio.js";
+import {
+  setupSheet,
+  invalidateSheet,
+  displaySheet,
+  follow,
+} from "./notation.js";
+import { setupConversion, cloud } from "./conversion.js";
+const icons = {
+  Globe,
+  CircleHelp,
+  Library,
+  ChevronDown,
+  Upload,
+  Music2,
+  Metronome,
+  Layers,
+  AudioLines,
+  BookOpen,
+  X,
+  SlidersHorizontal,
+  RotateCcw,
+  Gauge,
+  Repeat2,
+  SkipBack,
+  Play,
+  Pause,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  Check,
+  FileUp,
+  Piano,
+  Guitar,
+  Drum,
+  Music,
+  Wind,
+};
+const $ = (id) => document.getElementById(id);
+function ico(name, size = 18) {
+  return (
+    '<svg width="' +
+    size +
+    '" height="' +
+    size +
+    '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    icons[name]
+      .map(
+        ([tag, props]) =>
+          "<" +
+          tag +
+          " " +
+          Object.entries(props)
+            .map(([key, value]) => key + '="' + value + '"')
+            .join(" ") +
+          "/>",
+      )
+      .join("") +
+    "</svg>"
+  );
+}
+document
+  .querySelectorAll("[data-i]")
+  .forEach((i) => (i.outerHTML = ico(i.dataset.i, i.dataset.size || 18)));
+const player = new Player(),
+  colors = [
+    "#b49aff",
+    "#56d9c5",
+    "#ffb572",
+    "#f68daf",
+    "#76baff",
+    "#c2dd79",
+    "#f69579",
+  ];
+let score,
+  view,
+  rows,
+  wasPlaying = false,
+  lastTime = -1,
+  lastPage = -1,
+  barIdx = 0,
+  timer,
+  paperURL,
+  level = 0.76;
+function show(id, txt) {
+  if ($(id).textContent !== String(txt)) $(id).textContent = txt;
+}
+const pressed = (el, b) => el.setAttribute("aria-pressed", !!b);
+function tell(txt) {
+  clearTimeout(timer);
+  show("toast", tr(txt));
+  $("toast").hidden = false;
+  timer = setTimeout(() => ($("toast").hidden = true), 2600);
+}
+function range(el, v) {
+  if (v !== undefined) el.value = v;
+  el.style.setProperty("--fill", (el.value / (+el.max || 100)) * 100 + "%");
+}
+function closeMenus() {
+  for (let [menu, btn] of [
+    ["examples", "library"],
+    ["speeds", "speed"],
+  ]) {
+    $(menu).hidden = true;
+    $(btn).setAttribute("aria-expanded", "false");
+  }
+}
+function pop(btn, menu) {
+  const open = $(menu).hidden;
+  closeMenus();
+  $(btn).setAttribute("aria-expanded", open);
+  $(menu).hidden = !open;
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".anchor")) closeMenus();
+});
+function modal(title, html) {
+  closeMenus();
+  $("modal").querySelector("h2").textContent = tr(title);
+  $("content").innerHTML = html;
+  bindTranslations($("content"))();
+  if (!$("modal").open) $("modal").showModal();
+}
+const close = () => $("modal").close();
+$("close").onclick = close;
+$("modal").onclick = (e) => {
+  if (e.target === $("modal")) {
+    let r = e.target.getBoundingClientRect();
+    if (
+      e.clientX < r.left ||
+      e.clientX > r.right ||
+      e.clientY < r.top ||
+      e.clientY > r.bottom
+    )
+      close();
+  }
+};
+function instrument(key) {
+  if (!["violin", "viola", "cello", "pizz"].includes(key))
+    return ico(
+      { piano: "Piano", drum: "Drum", guitar: "Guitar", trumpet: "Music" }[
+        key
+      ] || "Wind",
+      25,
+    );
+  const cello = key === "cello",
+    size = key === "viola" ? 1.14 : cello ? 1.28 : 1;
+  return `<svg width="36" height="36" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(${cello ? 22 : 41} 24 24)"><g transform="translate(24 ${cello ? -2 : 0}) scale(${size} 1)">
+ <path d="M-2 18C-8 18-9 22-8 25C-5 24-4 30-9 30C-14 37-9 44 0 44C9 44 14 37 9 30C4 30 5 24 8 25C9 22 8 18 2 18Z" fill="currentColor" fill-opacity=".12"/>
+ <path d="M-1.6 8L-2 28H2L1.6 8L2.2 5A2.2 2.2 0 1 0-2.2 5Z" fill="currentColor" stroke-width="1.2"/>
+ <path d="M-4 7H4M-4 11H4M-3 33H3M-1 43L-2 37H2L1 43" />
+ <path d="M-4.5 28l-1.3 5M5.8 28l-1.3 5" stroke-width="1.35"/>
+ ${cello ? '<path d="M0 44v5"/>' : ""}</g></g></svg>`;
+}
+function load(data) {
+  closeMenus();
+  invalidateSheet();
+  score = data;
+  player.load(score);
+
+  show("rate", "1.0×");
+  renderScore();
+}
+function renderScore() {
+  const demo = score.id !== undefined;
+  const title = demo ? tr(score.title) : score.title;
+  show("title", title);
+  $("title").title = title;
+  show("source", demo ? tr("示例曲目") : score.kind);
+  show(
+    "author",
+    demo
+      ? [tr(score.composer), tr(score.kind)].join("  ·  ")
+      : score.composer || tr("本地总谱"),
+  );
+  show("parts", tr("{n} 个声部", { n: score.parts.length }));
+  show("bars", tr("{n} 小节", { n: score.bars.length }));
+  show("total", clock(score.duration, true));
+
+  $("tracks").replaceChildren();
+  let used = new Map();
+  $("quick").replaceChildren();
+  rows = score.parts.map((p, i) => {
+    let row = document.createElement("div"),
+      color = colors[i % colors.length];
+
+    const base = demo
+      ? tr(p.name)
+      : !p.autoName
+        ? p.name
+        : tr(p.name).replace(/^声部 (\d+)/, (_, n) => tr("声部 {n}", { n }));
+    const count = (used.get(base) || 0) + 1;
+    used.set(base, count);
+    const name = base + (count > 1 ? " " + count : "");
+    p.displayName = name;
+    row.className = "track";
+    row.style.setProperty("--accent", color);
+    row.innerHTML = `<div class="channel"><button class="instrument"></button><div class="strip"><button class="name"><span></span>${ico("ChevronDown", 13)}</button><div class="fader">${ico("Volume2", 15)}<input type="range"></div></div><div class="sm"><button class="solo" aria-pressed="false">S</button><button class="mute" aria-pressed="false">M</button></div></div><div class="lane seekable"><canvas></canvas></div>`;
+    const [badge, label, solo, mute] = row.querySelectorAll("button"),
+      input = row.querySelector("input"),
+      canvas = row.querySelector("canvas");
+    canvas.onpointermove = (e) => {
+      if (e.pointerType === "touch") return;
+      const q = view.start + (e.offsetX / view.w) * (view.end - view.start);
+      const pitches = rows[i].notes
+        .filter((n) => n.q <= q && n.q + n.d > q)
+        .map((n) => {
+          const pitch = Math.round(n.p);
+          return (
+            ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"][
+              pitch % 12
+            ] +
+            (Math.floor(pitch / 12) - 1)
+          );
+        });
+      canvas.title =
+        tr("第 {n} 小节", { n: locate(score.bars, q, "q") + 1 }) +
+        " · " +
+        (pitches.join(" / ") || tr("休止"));
+    };
+    label.querySelector("span").textContent = name;
+    for (let [el, tip] of [
+      [badge, "单独试听"],
+      [label, "切换音色"],
+      [solo, "独奏"],
+      [mute, "静音"],
+      [input, "音量"],
+    ]) {
+      el.title = name + " · " + tr(tip);
+      el.setAttribute("aria-label", el.title);
+    }
+    badge.onclick = () => {
+      let only =
+        player.playing &&
+        p.solo &&
+        score.parts.filter((x) => x.solo).length === 1;
+      score.parts.forEach((x) => (x.solo = false));
+      p.solo = !only;
+      p.mute = false;
+      if (!p.vol) p.vol = 0.8;
+      sync();
+      if (!player.playing) player.play();
+    };
+    label.onclick = () => chooseTone(p);
+    solo.onclick = () => {
+      p.solo = !p.solo;
+      if (p.solo) {
+        p.mute = false;
+        if (!p.vol) p.vol = 0.8;
+      }
+      sync();
+    };
+    mute.onclick = () => {
+      p.mute = !p.mute;
+      if (p.mute) p.solo = false;
+      sync();
+    };
+    input.oninput = () => {
+      p.vol = input.value / 100;
+      sync();
+    };
+    const quick = document.createElement("div");
+    quick.style.setProperty("--accent", color);
+    quick.innerHTML =
+      '<span></span><div class="sm"><button>S</button><button class="mute">M</button></div>';
+    quick.querySelector("span").textContent = name;
+    for (let [i, b] of quick.querySelectorAll("button").entries()) {
+      const target = i ? mute : solo;
+      b.onclick = () => target.click();
+      b.title = target.title;
+      b.setAttribute("aria-label", target.title);
+    }
+    $("quick").append(quick);
+    $("tracks").append(row);
+    return {
+      row,
+      canvas,
+      ctx: canvas.getContext("2d"),
+      p,
+      color,
+      badge,
+      label,
+      solo,
+      mute,
+      input,
+      quick,
+    };
+  });
+  $("tracks").scrollTop = 0;
+  sync();
+  size();
+  if (!$("sheet").hidden) switchMode("staff");
+}
+function chooseTone(p) {
+  modal(
+    "选择音色",
+    '<p id="target"></p><div class="choices">' +
+      Object.entries(tones)
+        .map(
+          ([key, name]) =>
+            '<button data-key="' +
+            key +
+            '" class="' +
+            (p.tone === key ? "selected" : "") +
+            '">' +
+            name +
+            "</button>",
+        )
+        .join("") +
+      "</div>",
+  );
+  show(
+    "target",
+    p.displayName +
+      " · " +
+      tr("当前为{instrument}", { instrument: tr(tones[p.tone]) }),
+  );
+  $("content")
+    .querySelectorAll("button")
+    .forEach(
+      (btn) =>
+        (btn.onclick = () => {
+          player.restart(() => (p.tone = btn.dataset.key));
+          close();
+          sync();
+        }),
+    );
+}
+function sync() {
+  player.mix();
+  rows.forEach(({ row, p, badge, label, solo, mute, input, quick }) => {
+    pressed(solo, p.solo);
+    pressed(mute, p.mute);
+    pressed(quick.querySelector("button"), p.solo);
+    pressed(quick.querySelector(".mute"), p.mute);
+    quick.classList.toggle("off", !p.on || !p.vol);
+    if (badge.dataset.tone !== p.tone) {
+      badge.innerHTML = instrument(p.tone) + ico("Play", 12);
+      badge.dataset.tone = p.tone;
+      label.title =
+        p.displayName + " · " + tr(tones[p.tone]) + " · " + tr("点击切换音色");
+    }
+    row.classList.toggle("off", !p.on);
+    row.classList.toggle("silent", !p.vol);
+    range(input, Math.round(p.vol * 100));
+    input.title = p.displayName + " · " + tr("音量") + " " + input.value + "%";
+  });
+  lastTime = -1;
+}
+$("reset").onclick = () => {
+  player.restart(() => player.reset());
+  sync();
+  tell("已恢复全部声部和默认音量、音色");
+};
+function clock(t, total = false) {
+  let sec = total ? Math.round(t) : Math.floor(t + 0.0001);
+  return (
+    String(Math.floor(sec / 60)).padStart(2, "0") +
+    ":" +
+    String(sec % 60).padStart(2, "0")
+  );
+}
+function size() {
+  const w = Math.max(
+    1,
+    $("tracks").clientWidth - document.querySelector(".channel").offsetWidth,
+  );
+  $("ruler").style.width = w + "px";
+  document.querySelector(".headArea").style.width = w + "px";
+  view = { w, count: w < 310 ? 2 : w < 580 ? 4 : w < 770 ? 6 : 8 };
+  lastPage = -1;
+  lastTime = -1;
+  draw();
+}
+function newPage(page) {
+  let bars = score.bars.slice(page, page + view.count);
+  view.start = bars[0].q;
+  view.end = bars.at(-1).end;
+  const x = (q) => (view.w * (q - view.start)) / (view.end - view.start);
+  view.x = x;
+  view.bars = bars;
+  $("ruler").innerHTML = bars
+    .map(
+      (b, i) =>
+        '<span style="left:' + x(b.q) + 'px">' + (page + i + 1) + "</span>",
+    )
+    .join("");
+  const start = score.seconds(view.start);
+  for (let r of rows) {
+    let { p, canvas } = r,
+      a = locate(p.notes, start, "until");
+    let notes = [];
+    for (; a < p.notes.length; a++) {
+      let n = p.notes[a];
+      if (n.q >= view.end - 1e-6) break;
+      if (n.q + n.d > view.start) notes.push(n);
+    }
+    r.notes = notes;
+    r.lit = "";
+    r.dirty = true;
+    let scale = Math.min(2, devicePixelRatio || 1);
+    r.h = canvas.clientHeight;
+    canvas.width = Math.round(view.w * scale);
+    canvas.height = r.h * scale;
+    r.ctx.scale(scale, scale);
+  }
+}
+function paint(r, t) {
+  let { ctx: c, p, notes, h, color } = r,
+    { x, w, bars } = view;
+  let lit = "";
+  if (player.playing && p.on && p.vol && player.master) {
+    for (let i = 0; i < notes.length && notes[i].t <= t; i++)
+      if (t < notes[i].end) lit += i + ",";
+  }
+  if (!r.dirty && r.lit === lit) return;
+  r.dirty = false;
+  r.lit = lit;
+  r.badge.classList.toggle("active", !!lit);
+  r.quick.classList.toggle("active", !!lit);
+  c.clearRect(0, 0, w, h);
+  for (let bar of bars) {
+    const left = x(bar.q),
+      right = x(bar.end);
+    c.fillStyle = "#363741";
+    c.fillRect(Math.round(left), 0, 1, h);
+    let beats = Math.min(
+      16,
+      Math.max(1, Math.round(((bar.end - bar.q) * bar.den) / 4)),
+    );
+    c.fillStyle = "#ffffff0d";
+    for (let b = 1; b < beats; b++)
+      c.fillRect(Math.round(left + ((right - left) * b) / beats), 0, 1, h);
+  }
+  const span = Math.max(10, p.hi - p.lo),
+    mid = (p.hi + p.lo) / 2;
+  let height = Math.max(5, Math.min(9, h * 0.092));
+  for (let n of notes) {
+    let active = !!lit && n.t <= t && n.end > t;
+    let left = x(n.q),
+      len = x(n.q + n.d) - left;
+    let gap = Math.min(len * 0.18, 3.4);
+    let y = (h - height) * 0.5 - ((n.p - mid) / span) * h * 0.67;
+    if (active) {
+      c.shadowBlur = 13;
+      c.shadowColor = color;
+    }
+    c.fillStyle = active ? "#ffffff" : color;
+    c.beginPath();
+    c.roundRect(
+      left + gap / 2,
+      Math.round(y),
+      Math.max(1.4, len - gap),
+      height,
+      Math.max(0, Math.min(3, len * 0.14)),
+    );
+    c.fill();
+    c.shadowBlur = 0;
+  }
+}
+function draw() {
+  const t = Math.min(player.time, score.duration);
+  if (wasPlaying === player.playing && t === lastTime) return;
+  if (wasPlaying !== player.playing) {
+    wasPlaying = player.playing;
+    let tip = wasPlaying ? "暂停" : "播放";
+    $("play").innerHTML = ico(wasPlaying ? "Pause" : "Play", 26);
+    $("play").classList.toggle("paused", !wasPlaying);
+    $("play").setAttribute("aria-label", tr(tip));
+    $("play").title = tr(tip + "（空格）");
+  }
+  lastTime = t;
+  barIdx = locate(score.bars, t + 0.000001, "t");
+  const page = Math.floor(barIdx / view.count) * view.count;
+  if (lastPage !== page) {
+    lastPage = page;
+    newPage(page);
+  }
+  const bar = score.bars[barIdx];
+  show("current", clock(t, t === score.duration));
+  show(
+    "barNum",
+    tr("第 {n} / {total} 小节", { n: barIdx + 1, total: score.bars.length }),
+  );
+  show(
+    "tempo",
+    Math.round(score.tempos[locate(score.tempos, t, "t")].bpm * player.rate) +
+      " BPM",
+  );
+  show("meter", tr("{meter} 拍", { meter: bar.num + "/" + bar.den }));
+  const loop = player.loop;
+  pressed($("loop"), !!loop);
+  $("loopZone").hidden = !loop;
+  if (loop) {
+    $("loopZone").style.left = (100 * loop.a) / score.duration + "%";
+    $("loopZone").style.width =
+      (100 * (loop.b - loop.a)) / score.duration + "%";
+  }
+  range($("seek"), Math.round((10000 * t) / score.duration));
+  $("needle").style.transform =
+    "translateX(" + Math.min(view.w - 2, view.x(score.beats(t))) + "px)";
+  rows.forEach((r) => paint(r, t));
+  follow(t);
+}
+function frame() {
+  draw();
+  requestAnimationFrame(frame);
+}
+$("mix").addEventListener("click", (e) => {
+  let el = e.target.closest(".seekable");
+  if (el) {
+    let frac = (e.clientX - el.getBoundingClientRect().left) / view.w;
+    let q = view.start + (view.end - view.start) * frac;
+    if (el.id === "ruler") q = score.bars[locate(score.bars, q, "q")].q;
+    player.seek(score.seconds(q));
+    lastTime = -1;
+  }
+});
+function toggle() {
+  if (player.playing) player.pause();
+  else player.play();
+}
+function step(i) {
+  const k = Math.min(score.bars.length - 1, Math.max(0, barIdx + i));
+  player.seek(score.bars[k].t);
+}
+$("play").onclick = toggle;
+$("back").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+$("seek").oninput = (e) =>
+  player.seek((score.duration * e.target.value) / 10000);
+$("met").onclick = () => {
+  player.met = !player.met;
+  pressed($("met"), player.met);
+  player.mix();
+  tell("节拍器已" + (player.met ? "开启" : "关闭"));
+};
+function volume(v) {
+  player.master = v;
+  player.mix();
+  range($("volume"), Math.round(v * 100));
+  show("percent", Math.round(v * 100) + "%");
+  $("speaker").innerHTML = ico(v ? "Volume2" : "VolumeX", 20);
+  lastTime = -1;
+}
+$("volume").oninput = (e) => volume(e.target.value / 100);
+$("speaker").onclick = () => {
+  if (player.master) level = player.master;
+  volume(player.master ? 0 : level);
+};
+$("speed").onclick = () => {
+  $("speeds").innerHTML = [0.5, 0.65, 0.75, 0.85, 0.9, 1, 1.1, 1.25, 1.5, 2]
+    .map(
+      (r) =>
+        '<button data-rate="' +
+        r +
+        '" class="' +
+        (r === player.rate ? "selected" : "") +
+        '">' +
+        (r === 1 ? "1.0" : r) +
+        "×" +
+        (r === player.rate ? ico("Check", 16) : "") +
+        "</button>",
+    )
+    .join("");
+  for (let btn of $("speeds").children)
+    btn.onclick = () => {
+      player.restart(() => (player.rate = +btn.dataset.rate));
+      show("rate", btn.textContent);
+      lastTime = -1;
+      closeMenus();
+    };
+  pop("speed", "speeds");
+};
+$("loop").onclick = () => {
+  let l = player.loop,
+    n = score.bars.length;
+  modal(
+    "小节循环",
+    "<p>" +
+      tr("选择需要反复练习的范围，共 {n} 小节。", { n }) +
+      '</p><div class="fields"><label>起始小节<input type="number" min="1" max="' +
+      n +
+      '" id="from" value="' +
+      (l?.from ?? barIdx + 1) +
+      '"></label><label>结束小节<input type="number" min="1" max="' +
+      n +
+      '" id="to" value="' +
+      (l?.to ?? Math.min(barIdx + 4, n)) +
+      '"></label></div><small id="warning">跳转到所选范围外会自动退出循环。</small><button class="primary" id="apply">开始循环</button>' +
+      (l ? '<button class="cancel" id="cancel">关闭循环</button>' : ""),
+  );
+  $("apply").onclick = () => {
+    let from = +$("from").value,
+      to = +$("to").value;
+    if (!(
+      Number.isInteger(from) &&
+      Number.isInteger(to) &&
+      from >= 1 &&
+      to >= from &&
+      to <= n
+    )) {
+      show("warning", tr("请按先后顺序填写 1 至 {n} 之间的整数。", { n }));
+      return;
+    }
+    const a = score.bars[from - 1].t,
+      b = score.bars[to]?.t ?? score.duration;
+    if (b - a < 0.05) {
+      show("warning", tr("所选范围太短，请增加小节。"));
+      return;
+    }
+    player.pause();
+    player.loop = { from, to, a, b };
+    player.pos = player.loop.a;
+    player.play();
+    close();
+    lastTime = -1;
+  };
+  if (l)
+    $("cancel").onclick = () => {
+      player.restart(() => (player.loop = null));
+      lastTime = -1;
+      close();
+    };
+};
+$("library").onclick = () => {
+  $("examples").innerHTML = demos
+    .map((fields) => fields.map((text) => tr(text)))
+    .map(
+      ([title, author, kind], i) =>
+        '<button class="' +
+        (score.id === i ? "selected" : "") +
+        '"><div>' +
+        title +
+        "<small>" +
+        author +
+        " · " +
+        kind +
+        "</small></div>" +
+        (score.id === i ? ico("Check", 17) : "") +
+        "</button>",
+    )
+    .join("");
+  Array.from($("examples").children).forEach(
+    (btn, i) => (btn.onclick = () => load(example(i))),
+  );
+  pop("library", "examples");
+};
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeMenus();
+  if (e.target.tagName === "SELECT") return;
+  if ($("modal").open || e.altKey || e.metaKey || e.ctrlKey) return;
+  if (e.code === "Space") {
+    e.preventDefault();
+    if (!e.repeat) toggle();
+  }
+  if (e.target.matches("input")) return;
+  if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+    e.preventDefault();
+    step(e.key === "ArrowLeft" ? -1 : 1);
+  }
+  if (e.key === "Home") {
+    e.preventDefault();
+    player.seek(0);
+  }
+});
+function switchMode(mode) {
+  const staff = mode === "staff",
+    paper = mode === "paper";
+  document.body.classList.toggle("reading", paper);
+  document.body.classList.toggle("scoring", staff);
+  $("sheet").hidden = !staff;
+  $("mix").hidden = staff || paper;
+  $("paperView").hidden = !paper;
+  pressed($("staffBtn"), staff);
+  pressed($("rollBtn"), !staff && !paper);
+  show("fold", tr(paper ? "混音台" : "查看原谱"));
+  $(staff ? "sheet" : "paper").append($("quick"));
+  if (staff) {
+    show(
+      "sheetType",
+      tr(score.kind === "MIDI" ? "MIDI 近似记谱" : "点击音符跳转"),
+    );
+    displaySheet(score, player.time);
+  }
+  size();
+}
+$("staffBtn").onclick = () => switchMode("staff");
+$("rollBtn").onclick = () => switchMode("roll");
+setupSheet(
+  () => score,
+  () => player.time,
+  (t) => player.seek(t),
+);
+const converter = setupConversion({
+  modal,
+  close,
+  tell,
+  receive: openFile,
+  importResult: async (file) => {
+    const parsed = await readScore(file);
+    load(parsed);
+    switchMode("staff");
+    return parsed;
+  },
+});
+const guide =
+  "<p><strong>纸谱与五线谱</strong></p><p><span>导入 PDF 或图片后，点「识谱转换」调用 Audiveris。</span> " +
+  (cloud
+    ? "<span>云端识谱需要访问码。也可改用本机识谱，文件留在电脑上。</span> "
+    : "") +
+  '转换后可以下载 MXL、核对原谱，或切换音符图与五线谱。手写谱、简谱及复杂排版需人工校对。</p><small>可用 <a href="https://audiveris.github.io/audiveris/" target="_blank" rel="noopener noreferrer">Audiveris ↗</a> 桌面版校正后再导入。MIDI 五线谱按十六分音符近似记谱。</small>';
+const choose = () => $("file").click();
+$("import").onclick = () => {
+  modal(
+    "导入总谱",
+    '<button class="dropzone" id="pick">' +
+      ico("FileUp", 31) +
+      "<strong>选择文件，或拖放到这里</strong><span>MusicXML · XML · MXL · MID · MIDI</span><small>PDF · PNG · JPG · WebP</small></button><p><strong>从纸谱开始</strong></p><p>选择 PDF 或图片，预览后点击「识谱转换」。Audiveris 会将印刷五线谱转为可播放、可下载的乐谱。</p><small>" +
+      (cloud
+        ? "预览和数字乐谱播放均在本机完成。仅在确认云端识谱后上传，需访问码。"
+        : "文件保留在这台电脑上。也可仅将图片或 PDF 用作对照谱。") +
+      "</small>",
+  );
+  $("pick").onclick = choose;
+};
+$("help").onclick = () => {
+  modal(
+    "使用帮助",
+    "<p><strong>试听和混音</strong></p><p>点击乐器图标即可单独试听，点声部名可换音色。用 S 选中一个或多个独奏声部，M 单独静音。重置可恢复全部声部。</p><p><strong>定位与排练</strong></p><p>点击音符区跳转，点击标尺回到该小节开头。用空格播放或暂停，方向键切换小节，Home 回到开头。循环按钮可设置起止小节。</p><p><strong>导入范围</strong></p><p>按谱面顺序演奏 MusicXML（partwise），按乐器和谱表拆分，反复记号、装饰音等可能省略。MIDI 0/1 按音轨和通道等拆分。音色采用近似匹配，可手动调整。</p>" +
+      guide +
+      "<p><small>采样来自 GeneralUser GS · S. Christian Collins</small></p>",
+  );
+};
+function removePaper() {
+  converter.setFile(null);
+  if (document.body.classList.contains("reading")) switchMode("roll");
+  $("paperView").replaceChildren();
+  $("paper").hidden = true;
+  if (paperURL) URL.revokeObjectURL(paperURL);
+  paperURL = null;
+}
+$("closePaper").onclick = removePaper;
+$("fold").onclick = () => switchMode($("paperView").hidden ? "paper" : "roll");
+async function openFile(file) {
+  if (!file) return;
+  closeMenus();
+  close();
+  try {
+    if (/\.(pdf|png|jpg|jpeg|webp)$/i.test(file.name)) {
+      const pdf = /\.pdf$/i.test(file.name);
+      if (pdf && (await file.slice(0, 5).text()) !== "%PDF-")
+        throw Error("无法识别该 PDF 文件。");
+      removePaper();
+      const node = document.createElement(pdf ? "iframe" : "img");
+      if (!pdf) node.onclick = () => node.classList.toggle("zoom");
+      node.title = tr("对照谱");
+      node.onerror = () => {
+        removePaper();
+        tell("无法显示这张图片。");
+      };
+      paperURL = URL.createObjectURL(
+        pdf ? file.slice(0, file.size, "application/pdf") : file,
+      );
+      node.src = paperURL;
+      $("paperView").append(node);
+      $("paper").hidden = false;
+      converter.setFile(file);
+      switchMode("paper");
+      show("paperName", tr("对照谱") + " · " + file.name);
+      tell("已显示原谱。点击「识谱转换」生成可播放的声部。");
+      return;
+    }
+    const result = await readScore(file);
+    load(result);
+    tell(tr("已导入 {n} 个声部", { n: score.parts.length }));
+  } catch (err) {
+    modal(
+      "未能导入",
+      '<p id="error"></p><button id="retry" class="primary">重新选择文件</button>',
+    );
+    show(
+      "error",
+      /[\u4e00-\u9fa5]/.test(err.message)
+        ? tr(err.message)
+        : tr("请检查文件是否完整，并使用支持的乐谱格式。"),
+    );
+    $("retry").onclick = choose;
+  }
+}
+$("file").onchange = (e) => {
+  openFile(e.target.files[0]);
+  e.target.value = "";
+};
+window.ondragover = (e) => {
+  e.preventDefault();
+  if (!$("modal").open) $("drop").hidden = false;
+};
+window.ondragleave = (e) => {
+  if (!e.relatedTarget) $("drop").hidden = true;
+};
+window.ondrop = (e) => {
+  e.preventDefault();
+  $("drop").hidden = true;
+  openFile(e.dataTransfer.files[0]);
+};
+setupLanguage(() => {
+  closeMenus();
+  $("toast").hidden = true;
+  const scroll = $("tracks").scrollTop;
+  wasPlaying = null;
+  invalidateSheet();
+  renderScore();
+  $("tracks").scrollTop = scroll;
+  converter.refreshLabels();
+});
+load(example(0));
+new ResizeObserver(size).observe($("mix"));
+frame();

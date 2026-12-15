@@ -1,0 +1,886 @@
+{
+  "海龟实验室": {
+    "ja": "ウミガメ研究室",
+    "en": "Sea Turtle Lab"
+  },
+  "分声部排练室": {
+    "ja": "パート別練習室",
+    "en": "Part rehearsal"
+  },
+  "使用帮助": {
+    "ja": "使い方",
+    "en": "Help"
+  },
+  "示例曲库": {
+    "ja": "サンプル曲",
+    "en": "Examples"
+  },
+  "导入总谱": {
+    "ja": "楽譜を開く",
+    "en": "Import score"
+  },
+  "界面语言": {
+    "ja": "表示言語",
+    "en": "Language"
+  },
+  "跟随浏览器": {
+    "ja": "ブラウザーに合わせる",
+    "en": "Use browser language"
+  },
+  "谱面显示": {
+    "ja": "楽譜の表示",
+    "en": "Score view"
+  },
+  "音符图": {
+    "ja": "ピアノロール",
+    "en": "Piano roll"
+  },
+  "五线谱": {
+    "ja": "五線譜",
+    "en": "Sheet music"
+  },
+  "识谱转换": {
+    "ja": "楽譜を認識",
+    "en": "Scan score"
+  },
+  "移除对照谱": {
+    "ja": "原譜を閉じる",
+    "en": "Remove reference"
+  },
+  "缩小五线谱": {
+    "ja": "楽譜を縮小",
+    "en": "Zoom out"
+  },
+  "放大五线谱": {
+    "ja": "楽譜を拡大",
+    "en": "Zoom in"
+  },
+  "正在排版五线谱…": {
+    "ja": "楽譜を組版中…",
+    "en": "Laying out the score…"
+  },
+  "声部混音": {
+    "ja": "ミキサー",
+    "en": "Mixer"
+  },
+  "重置音量、音色和独奏/静音状态": {
+    "ja": "音量・音色・ソロ・ミュートをリセット",
+    "en": "Reset volume, instruments, solo and mute"
+  },
+  "重置": {
+    "ja": "リセット",
+    "en": "Reset"
+  },
+  "播放进度": {
+    "ja": "再生位置",
+    "en": "Playback position"
+  },
+  "播放速度": {
+    "ja": "再生速度",
+    "en": "Playback speed"
+  },
+  "设置小节循环": {
+    "ja": "リピート範囲を設定",
+    "en": "Set loop range"
+  },
+  "上一小节": {
+    "ja": "前の小節",
+    "en": "Previous bar"
+  },
+  "上一小节（←）": {
+    "ja": "前の小節（←）",
+    "en": "Previous bar (←)"
+  },
+  "下一小节": {
+    "ja": "次の小節",
+    "en": "Next bar"
+  },
+  "下一小节（→）": {
+    "ja": "次の小節（→）",
+    "en": "Next bar (→)"
+  },
+  "播放": {
+    "ja": "再生",
+    "en": "Play"
+  },
+  "暂停": {
+    "ja": "一時停止",
+    "en": "Pause"
+  },
+  "播放（空格）": {
+    "ja": "再生（スペース）",
+    "en": "Play (Space)"
+  },
+  "暂停（空格）": {
+    "ja": "一時停止（スペース）",
+    "en": "Pause (Space)"
+  },
+  "节拍器": {
+    "ja": "メトロノーム",
+    "en": "Metronome"
+  },
+  "总静音": {
+    "ja": "全体をミュート",
+    "en": "Mute all"
+  },
+  "总音量": {
+    "ja": "全体の音量",
+    "en": "Master volume"
+  },
+  "独奏": {
+    "ja": "ソロ",
+    "en": "Solo"
+  },
+  "静音": {
+    "ja": "ミュート",
+    "en": "Mute"
+  },
+  "播放 / 暂停": {
+    "ja": "再生 / 一時停止",
+    "en": "Play / pause"
+  },
+  "切换小节": {
+    "ja": "小節移動",
+    "en": "Change bar"
+  },
+  "关闭": {
+    "ja": "閉じる",
+    "en": "Close"
+  },
+  "松开以导入乐谱": {
+    "ja": "ドロップして楽譜を開く",
+    "en": "Drop to import score"
+  },
+  "示例曲目": {
+    "ja": "サンプル",
+    "en": "Demo"
+  },
+  "本地总谱": {
+    "ja": "ローカル楽譜",
+    "en": "Local score"
+  },
+  "{n} 个声部": {
+    "ja": "{n} パート",
+    "en": "{n} parts"
+  },
+  "{n} 小节": {
+    "ja": "{n} 小節",
+    "en": "{n} bars"
+  },
+  "第 {n} 小节": {
+    "ja": "第{n}小節",
+    "en": "Bar {n}"
+  },
+  "第 {n} / {total} 小节": {
+    "ja": "{n} / {total} 小節",
+    "en": "Bar {n} of {total}"
+  },
+  "{meter} 拍": {
+    "ja": "{meter} 拍子",
+    "en": "{meter}"
+  },
+  "休止": {
+    "ja": "休符",
+    "en": "Rest"
+  },
+  "单独试听": {
+    "ja": "このパートだけ再生",
+    "en": "Play this part"
+  },
+  "切换音色": {
+    "ja": "音色を変更",
+    "en": "Change instrument"
+  },
+  "音量": {
+    "ja": "音量",
+    "en": "Volume"
+  },
+  "选择音色": {
+    "ja": "音色を選択",
+    "en": "Choose an instrument"
+  },
+  "当前为{instrument}": {
+    "ja": "現在の音色：{instrument}",
+    "en": "Current instrument · {instrument}"
+  },
+  "点击切换音色": {
+    "ja": "クリックで音色変更",
+    "en": "Click to change instrument"
+  },
+  "已恢复全部声部和默认音量、音色": {
+    "ja": "全パートの音量と音色を初期設定に戻しました",
+    "en": "All parts, volumes and instruments reset"
+  },
+  "节拍器已开启": {
+    "ja": "メトロノームをオンにしました",
+    "en": "Metronome on"
+  },
+  "节拍器已关闭": {
+    "ja": "メトロノームをオフにしました",
+    "en": "Metronome off"
+  },
+  "小节循环": {
+    "ja": "小節リピート",
+    "en": "Loop bars"
+  },
+  "选择需要反复练习的范围，共 {n} 小节。": {
+    "ja": "全{n}小節から繰り返す範囲を選んでください。",
+    "en": "Select a range to repeat within the {n} bars."
+  },
+  "起始小节": {
+    "ja": "開始小節",
+    "en": "First bar"
+  },
+  "结束小节": {
+    "ja": "終了小節",
+    "en": "Last bar"
+  },
+  "跳转到所选范围外会自动退出循环。": {
+    "ja": "範囲外に移動するとリピートが解除されます。",
+    "en": "Seeking outside this range turns looping off."
+  },
+  "开始循环": {
+    "ja": "リピート再生",
+    "en": "Start loop"
+  },
+  "关闭循环": {
+    "ja": "リピート解除",
+    "en": "Turn off loop"
+  },
+  "请按先后顺序填写 1 至 {n} 之间的整数。": {
+    "ja": "1～{n}の整数を小さい順に入力してください。",
+    "en": "Enter whole numbers from 1 to {n} in ascending order."
+  },
+  "所选范围太短，请增加小节。": {
+    "ja": "範囲が短すぎます。小節を追加してください。",
+    "en": "This range is too short. Include more bars."
+  },
+  "混音台": {
+    "ja": "ミキサー",
+    "en": "Mixer"
+  },
+  "查看原谱": {
+    "ja": "原譜を見る",
+    "en": "Original"
+  },
+  "MIDI 近似记谱": {
+    "ja": "MIDI からの簡易採譜",
+    "en": "Approximate MIDI notation"
+  },
+  "点击音符跳转": {
+    "ja": "音符をクリックして移動",
+    "en": "Click a note to seek"
+  },
+  "对照谱": {
+    "ja": "原譜",
+    "en": "Reference"
+  },
+  "无法识别该 PDF 文件。": {
+    "ja": "この PDF は読み込めません。",
+    "en": "This PDF could not be read."
+  },
+  "无法显示这张图片。": {
+    "ja": "画像を表示できません。",
+    "en": "This image could not be displayed."
+  },
+  "已显示原谱。点击「识谱转换」生成可播放的声部。": {
+    "ja": "原譜を表示しました。「楽譜を認識」で再生用のパートを作成できます。",
+    "en": "Reference opened. Select “Scan score” to create playable parts."
+  },
+  "已导入 {n} 个声部": {
+    "ja": "{n} パートを読み込みました",
+    "en": "Imported {n} parts"
+  },
+  "未能导入": {
+    "ja": "読み込みエラー",
+    "en": "Import failed"
+  },
+  "重新选择文件": {
+    "ja": "ファイルを選び直す",
+    "en": "Choose another file"
+  },
+  "请检查文件是否完整，并使用支持的乐谱格式。": {
+    "ja": "ファイルの破損や対応形式をご確認ください。",
+    "en": "Check that the file is complete and in a supported format."
+  },
+  "这份谱面无法排版。请切换到音符图，或重新导出 MusicXML。": {
+    "ja": "組版できません。ピアノロールに切り替えるか、MusicXML を再出力してください。",
+    "en": "Unable to render this score. Switch to the piano roll or export the MusicXML again."
+  },
+  "小提琴": {
+    "ja": "バイオリン",
+    "en": "Violin"
+  },
+  "第一小提琴": {
+    "ja": "第1バイオリン",
+    "en": "Violin I"
+  },
+  "第二小提琴": {
+    "ja": "第2バイオリン",
+    "en": "Violin II"
+  },
+  "中提琴": {
+    "ja": "ビオラ",
+    "en": "Viola"
+  },
+  "大提琴": {
+    "ja": "チェロ",
+    "en": "Cello"
+  },
+  "弦乐拨奏": {
+    "ja": "ピチカート",
+    "en": "Pizzicato strings"
+  },
+  "长笛": {
+    "ja": "フルート",
+    "en": "Flute"
+  },
+  "单簧管": {
+    "ja": "クラリネット",
+    "en": "Clarinet"
+  },
+  "双簧管": {
+    "ja": "オーボエ",
+    "en": "Oboe"
+  },
+  "巴松管": {
+    "ja": "ファゴット",
+    "en": "Bassoon"
+  },
+  "钢琴": {
+    "ja": "ピアノ",
+    "en": "Piano"
+  },
+  "吉他": {
+    "ja": "ギター",
+    "en": "Guitar"
+  },
+  "小号": {
+    "ja": "トランペット",
+    "en": "Trumpet"
+  },
+  "打击乐": {
+    "ja": "打楽器",
+    "en": "Percussion"
+  },
+  "声部 {n}": {
+    "ja": "パート {n}",
+    "en": "Part {n}"
+  },
+  "D 大调卡农": {
+    "ja": "カノン ニ長調",
+    "en": "Canon in D"
+  },
+  "约翰·帕赫贝尔": {
+    "ja": "ヨハン・パッヘルベル",
+    "en": "Johann Pachelbel"
+  },
+  "弦乐四重奏": {
+    "ja": "弦楽四重奏",
+    "en": "String quartet"
+  },
+  "欢乐颂": {
+    "ja": "歓喜の歌",
+    "en": "Ode to Joy"
+  },
+  "路德维希·范·贝多芬": {
+    "ja": "ルートヴィヒ・ヴァン・ベートーヴェン",
+    "en": "Ludwig van Beethoven"
+  },
+  "木管四重奏": {
+    "ja": "木管四重奏",
+    "en": "Woodwind quartet"
+  },
+  "没有找到可演奏的音符，请确认文件包含音高和时值。": {
+    "ja": "再生できる音符がありません。音高と長さの情報をご確認ください。",
+    "en": "No playable notes found. Check for pitch and duration data."
+  },
+  "声部过多，请先拆分为 128 个声部以内的文件。": {
+    "ja": "パート数が多すぎます。128 パート以内に分割してください。",
+    "en": "Split the score into files with at most 128 parts each."
+  },
+  "乐谱过长或包含无效时值，请分段导入。": {
+    "ja": "楽譜が長すぎるか音価が不正です。分割して読み込んでください。",
+    "en": "This score is too long or has invalid durations. Try importing sections."
+  },
+  "拍号或小节数异常。": {
+    "ja": "拍子または小節数が不正です。",
+    "en": "Invalid time signature or bar count."
+  },
+  "无法读取乐谱时值。": {
+    "ja": "楽譜の音価を読み取れません。",
+    "en": "Cannot read score durations."
+  },
+  "小节时值异常，请检查谱表。": {
+    "ja": "小節の長さが不正です。楽譜をご確認ください。",
+    "en": "Invalid bar duration. Check the staves."
+  },
+  "无法读取拍号。": {
+    "ja": "拍子を読み取れません。",
+    "en": "Cannot read time signature."
+  },
+  "请使用按拍计时的 MIDI 0 或 1 型文件。": {
+    "ja": "拍単位の MIDI 形式 0 または 1 を使用してください。",
+    "en": "Use a beat-based MIDI file in format 0 or 1."
+  },
+  "XML 内容不完整或格式有误，请重新导出。": {
+    "ja": "XML が不完全または不正です。再出力してください。",
+    "en": "Incomplete or invalid XML. Export the score again."
+  },
+  "请导出按声部组织的 MusicXML（score-partwise）。": {
+    "ja": "パートごとの MusicXML（score-partwise）で出力してください。",
+    "en": "Export as partwise MusicXML (score-partwise)."
+  },
+  "无效的时值或拍号。": {
+    "ja": "音価または拍子が不正です。",
+    "en": "Invalid duration or time signature."
+  },
+  "文件超过 24 MB，请分段导入。": {
+    "ja": "24 MB を超えています。分割して読み込んでください。",
+    "en": "File exceeds 24 MB. Import it in sections."
+  },
+  "解压后的乐谱过大。": {
+    "ja": "展開後の楽譜が大きすぎます。",
+    "en": "The uncompressed score is too large."
+  },
+  "MXL 中没有找到 MusicXML 主文件。": {
+    "ja": "MXL 内に MusicXML 本体がありません。",
+    "en": "No main MusicXML file in this MXL archive."
+  },
+  "试听和混音": {
+    "ja": "試聴とミキシング",
+    "en": "Listening and mixing"
+  },
+  "点击乐器图标即可单独试听，点声部名可换音色。用 S 选中一个或多个独奏声部，M 单独静音。重置可恢复全部声部。": {
+    "ja": "楽器アイコンを押すとそのパートだけを再生します。パート名から音色を変更できます。S で複数のパートをソロに、M で個別にミュートできます。リセットで全パートを元に戻します。",
+    "en": "Click an instrument to hear it alone, or its part name to change the sound. Use S to solo one or more parts and M to mute a part. Reset restores all parts."
+  },
+  "定位与排练": {
+    "ja": "再生位置と練習",
+    "en": "Navigation and practice"
+  },
+  "点击音符区跳转，点击标尺回到该小节开头。用空格播放或暂停，方向键切换小节，Home 回到开头。循环按钮可设置起止小节。": {
+    "ja": "音符エリアをクリックして移動し、目盛りを押すと小節の先頭へ戻ります。スペースで再生・一時停止、左右キーで小節移動、Home で曲頭に戻ります。リピートボタンで範囲を指定できます。",
+    "en": "Click the notes to seek or the ruler to go to the start of a bar. Use Space to play or pause, the arrow keys to change bars and Home to return to the start. Use Loop to repeat a range."
+  },
+  "导入范围": {
+    "ja": "対応形式と制限",
+    "en": "Supported scores"
+  },
+  "按谱面顺序演奏 MusicXML（partwise），按乐器和谱表拆分，反复记号、装饰音等可能省略。MIDI 0/1 按音轨和通道等拆分。音色采用近似匹配，可手动调整。": {
+    "ja": "MusicXML（partwise）は楽器と譜表ごとに分け、記譜順に再生します。反復記号や装飾音は省略されることがあります。MIDI 0/1 はトラックやチャンネルで分割します。自動選択された音色は変更できます。",
+    "en": "Partwise MusicXML plays in written order, grouped by instrument and staff. Repeats and ornaments may be skipped. MIDI 0/1 is split by track and channel. You can change the suggested instruments."
+  },
+  "纸谱与五线谱": {
+    "ja": "紙の楽譜と五線譜",
+    "en": "Scans and notation"
+  },
+  "导入 PDF 或图片后，点「识谱转换」调用 Audiveris。": {
+    "ja": "PDF や画像を開き、「楽譜を認識」で Audiveris を起動します。",
+    "en": "Open a PDF or image and select “Scan score” to use Audiveris."
+  },
+  "云端识谱需要访问码。也可改用本机识谱，文件留在电脑上。": {
+    "ja": "クラウド認識にはアクセスコードが必要です。パソコン内での認識も選べます。",
+    "en": "Cloud recognition requires an access code. Local recognition keeps the file on your computer."
+  },
+  "转换后可以下载 MXL、核对原谱，或切换音符图与五线谱。手写谱、简谱及复杂排版需人工校对。": {
+    "ja": "変換後は MXL を保存し、原譜と照合したり表示を切り替えたりできます。手書き譜、数字譜、複雑な譜面には手作業での確認が必要です。",
+    "en": "Download the MXL, compare it with the original, or switch views. Check handwritten, numbered or complex scores manually."
+  },
+  "可用": {
+    "ja": "修正には",
+    "en": "Use"
+  },
+  "Audiveris ↗": {
+    "ja": "Audiveris ↗",
+    "en": "Audiveris ↗"
+  },
+  "桌面版校正后再导入。MIDI 五线谱按十六分音符近似记谱。": {
+    "ja": "のデスクトップ版を使い、再度読み込んでください。MIDI の採譜は16分音符単位の概算です。",
+    "en": "on your desktop to make corrections before importing again. MIDI notation is rounded to sixteenth notes."
+  },
+  "采样来自 GeneralUser GS · S. Christian Collins": {
+    "ja": "音源：GeneralUser GS · S. Christian Collins",
+    "en": "Samples from GeneralUser GS · S. Christian Collins"
+  },
+  "选择文件，或拖放到这里": {
+    "ja": "ファイルを選択、またはドロップ",
+    "en": "Choose a file or drop it here"
+  },
+  "从纸谱开始": {
+    "ja": "紙の楽譜から始める",
+    "en": "Starting with a printed score"
+  },
+  "选择 PDF 或图片，预览后点击「识谱转换」。Audiveris 会将印刷五线谱转为可播放、可下载的乐谱。": {
+    "ja": "PDF や画像を選び、プレビューで「楽譜を認識」を押します。Audiveris が印刷された五線譜を再生・保存できる楽譜に変換します。",
+    "en": "Choose a PDF or image, then select “Scan score” in the preview. Audiveris converts printed sheet music into a score you can play and download."
+  },
+  "预览和数字乐谱播放均在本机完成。仅在确认云端识谱后上传，需访问码。": {
+    "ja": "プレビューと楽譜の再生は端末内で行います。アップロードはアクセスコードでクラウド認識を確定した場合のみです。",
+    "en": "Preview and playback stay on your device. Files are uploaded only after you confirm cloud recognition with an access code."
+  },
+  "文件保留在这台电脑上。也可仅将图片或 PDF 用作对照谱。": {
+    "ja": "ファイルはこの端末に残ります。画像や PDF を参照用に表示するだけでも使えます。",
+    "en": "Files stay on this device. You can also use a PDF or image for reference only."
+  },
+  "Audiveris · Oracle 云端处理": {
+    "ja": "Audiveris · Oracle クラウド",
+    "en": "Audiveris · Oracle Cloud"
+  },
+  "Audiveris · 本机处理": {
+    "ja": "Audiveris · この端末で処理",
+    "en": "Audiveris · On this computer"
+  },
+  "图片像素过多，请先缩小。": {
+    "ja": "画像の解像度を下げてください。",
+    "en": "Reduce the image resolution first."
+  },
+  "本机识谱 · Audiveris": {
+    "ja": "ローカル認識 · Audiveris",
+    "en": "Local scanning · Audiveris"
+  },
+  "请先在这台电脑上运行": {
+    "ja": "このパソコンで",
+    "en": "On this computer, run"
+  },
+  "，保持启动窗口开启。然后将当前乐谱交给本机版，继续识别和演奏。": {
+    "ja": "を実行し、起動ウィンドウを開いたままにしてください。現在の楽譜をローカル版に送って認識と再生を続けます。",
+    "en": "and leave the launcher open. Send this score to the local app to scan and play it."
+  },
+  "原谱只传到本机 127.0.0.1。若浏览器阻止打开，请在本机版重新选择文件。也可用": {
+    "ja": "楽譜はこの端末の 127.0.0.1 にのみ送信されます。ブラウザーで開けない場合はローカル版で再度選択するか、",
+    "en": "The score goes only to 127.0.0.1 on this computer. If the browser blocks the window, select the file in the local app. You can also use"
+  },
+  "Audiveris 桌面版 ↗": {
+    "ja": "Audiveris デスクトップ版 ↗",
+    "en": "Audiveris Desktop ↗"
+  },
+  "导出 MXL 后直接导入。": {
+    "ja": "で MXL を出力して読み込んでください。",
+    "en": "to export an MXL for direct import."
+  },
+  "在本机版继续": {
+    "ja": "ローカル版で続ける",
+    "en": "Continue in local app"
+  },
+  "等待本机版响应…": {
+    "ja": "ローカル版の応答を待っています…",
+    "en": "Waiting for the local app…"
+  },
+  "未连接。请确认启动窗口已运行，并允许浏览器打开本机页面。": {
+    "ja": "接続できません。起動ウィンドウを確認し、ローカルページを開くことを許可してください。",
+    "en": "Could not connect. Check that the launcher is running and allow the browser to open the local page."
+  },
+  "PDF 页码": {
+    "ja": "PDF ページ",
+    "en": "PDF pages"
+  },
+  "全部页面，如 2 或 2-5": {
+    "ja": "全ページ、例：2 または 2-5",
+    "en": "All pages, or e.g. 2 or 2-5"
+  },
+  "访问码": {
+    "ja": "アクセスコード",
+    "en": "Access code"
+  },
+  "请输入云端识谱访问码": {
+    "ja": "クラウド認識用コード",
+    "en": "Enter your cloud access code"
+  },
+  "点击上传后，整份文件将经 Cloudflare 发送到 Oracle 识别。选页只限定处理范围。任务结束后服务会清理临时文件。": {
+    "ja": "アップロードするとファイル全体が Cloudflare 経由で Oracle に送信されます。ページ指定は処理範囲のみに適用されます。終了時に一時ファイルを削除します。",
+    "en": "The entire file is sent through Cloudflare to Oracle for recognition. The page range limits processing only. Temporary files are removed when the job ends."
+  },
+  "适用于印刷五线谱。请尽量使用清晰、端正的页面，长谱建议分段识别。": {
+    "ja": "印刷された五線譜に対応します。傾きのない鮮明な画像を使い、長い楽譜は分割してください。",
+    "en": "Use clear, straight scans of printed sheet music. For longer scores, scan a few pages at a time."
+  },
+  "每份文件最多 32 MB。转换完成后会自动载入声部，并提供 MusicXML 下载。": {
+    "ja": "1ファイル最大 32 MB。完了後にパートを自動で読み込み、MusicXML を保存できます。",
+    "en": "Up to 32 MB per file. Parts load automatically when ready, and you can download the MusicXML."
+  },
+  "上传并识谱": {
+    "ja": "アップロードして認識",
+    "en": "Upload and scan"
+  },
+  "开始识谱": {
+    "ja": "認識を開始",
+    "en": "Start scanning"
+  },
+  "改用本机识谱": {
+    "ja": "ローカル認識に切り替える",
+    "en": "Scan on this computer instead"
+  },
+  "请输入有效的访问码，或改用本机识谱。": {
+    "ja": "有効なアクセスコードを入力するか、ローカル認識に切り替えてください。",
+    "en": "Enter a valid access code or switch to local scanning."
+  },
+  "请填写正整数页码，或连续范围，例如 1-3。": {
+    "ja": "正の整数または連続範囲（例：1-3）を入力してください。",
+    "en": "Enter a positive page number or range, such as 1-3."
+  },
+  "正在识别五线谱": {
+    "ja": "楽譜を認識中",
+    "en": "Scanning sheet music"
+  },
+  "正在准备乐谱…": {
+    "ja": "楽譜を準備しています…",
+    "en": "Preparing score…"
+  },
+  "复杂谱面可能需要几分钟。关闭窗口会停止接收结果。": {
+    "ja": "複雑な楽譜は数分かかることがあります。閉じると結果を受け取れません。",
+    "en": "Complex scores may take several minutes. Closing this window stops receiving results."
+  },
+  "取消转换": {
+    "ja": "変換を中止",
+    "en": "Cancel scan"
+  },
+  "已取消识谱": {
+    "ja": "認識を中止しました",
+    "en": "Scan canceled"
+  },
+  "正在验证访问码…": {
+    "ja": "アクセスコードを確認中…",
+    "en": "Checking access code…"
+  },
+  "云端服务暂时不可用。": {
+    "ja": "クラウドサービスを利用できません。",
+    "en": "Cloud service unavailable."
+  },
+  "正在上传乐谱，等待识别…": {
+    "ja": "アップロード中。認識を待っています…",
+    "en": "Uploading and waiting for recognition…"
+  },
+  "请使用不超过 32 MB 的乐谱，或将 PDF 拆分后重试。": {
+    "ja": "32 MB 以下のファイルにするか、PDF を分割してください。",
+    "en": "Use a file up to 32 MB or split the PDF."
+  },
+  "未收到完整的识谱结果，请重试。": {
+    "ja": "認識結果を最後まで受信できませんでした。もう一度お試しください。",
+    "en": "Incomplete scan results. Please try again."
+  },
+  "识谱结果": {
+    "ja": "認識結果",
+    "en": "Scan results"
+  },
+  "转换未完成": {
+    "ja": "変換できませんでした",
+    "en": "Scan failed"
+  },
+  "已保留当前曲目和原谱。可以尝试单页转换或手动导入 MXL。": {
+    "ja": "現在の曲と原譜は保持されています。1ページずつ認識するか MXL を読み込んでください。",
+    "en": "Your score and reference are still open. Try a single page or import an MXL manually."
+  },
+  "重新设置": {
+    "ja": "設定に戻る",
+    "en": "Back to settings"
+  },
+  "云端识谱暂时无法连接，请稍后再试。": {
+    "ja": "クラウド認識に接続できません。しばらくしてからお試しください。",
+    "en": "Cloud scanning is unavailable. Try again later."
+  },
+  "请确认本地识谱服务仍在运行。": {
+    "ja": "ローカル認識サービスが起動しているか確認してください。",
+    "en": "Check that the local scanning service is running."
+  },
+  "识谱可能不完整。": {
+    "ja": "一部が認識されていない可能性があります。",
+    "en": "Some passages may be missing."
+  },
+  "已载入 {n} 个声部、{bars} 个小节。": {
+    "ja": "{n} パート、{bars} 小節を読み込みました。",
+    "en": "Loaded {n} parts across {bars} bars."
+  },
+  "已生成乐谱，但无法直接播放，请下载后检查音符和节奏。": {
+    "ja": "変換結果を再生できません。ダウンロードして音符とリズムをご確認ください。",
+    "en": "The converted score cannot be played. Download it to check the notes and rhythm."
+  },
+  "可重新载入或保存识谱文件。": {
+    "ja": "認識した楽譜を再読み込みまたは保存できます。",
+    "en": "Reload or save the scanned score."
+  },
+  "请对照原谱检查节奏、连线和声部。重新识别或移除原谱前，请先保存需要的文件。": {
+    "ja": "原譜とリズム、スラー、パートを照合してください。再認識や原譜の削除前に必要なファイルを保存してください。",
+    "en": "Check rhythm, slurs and parts against the original. Save the files you need before rescanning or removing the original."
+  },
+  "返回排练室": {
+    "ja": "練習室に戻る",
+    "en": "Back to rehearsal"
+  },
+  "重新识别": {
+    "ja": "再認識",
+    "en": "Scan again"
+  },
+  "载入": {
+    "ja": "読み込む",
+    "en": "Load"
+  },
+  "下载": {
+    "ja": "保存",
+    "en": "Download"
+  },
+  "请从 Honu Lab 页面发起识谱。": {
+    "ja": "Honu Lab から認識を開始してください。",
+    "en": "Start recognition from Honu Lab."
+  },
+  "请求频繁，请一分钟后再试。": {
+    "ja": "1分後にもう一度お試しください。",
+    "en": "Too many requests. Try again in a minute."
+  },
+  "请填写有效的云端识谱访问码。": {
+    "ja": "有効なアクセスコードを入力してください。",
+    "en": "Enter a valid cloud access code."
+  },
+  "访问码有误，请检查后重试。": {
+    "ja": "アクセスコードを確認してもう一度お試しください。",
+    "en": "Incorrect access code. Check it and try again."
+  },
+  "页码格式错误。": {
+    "ja": "ページ指定の形式が正しくありません。",
+    "en": "Invalid page range."
+  },
+  "文件过大，请分段识别。": {
+    "ja": "ファイルを分割してお試しください。",
+    "en": "File too large. Scan in sections."
+  },
+  "识谱服务连接失败，请稍后再试。": {
+    "ja": "認識サービスに接続できません。後ほどお試しください。",
+    "en": "Cannot connect to the recognition service. Try again later."
+  },
+  "云端识谱服务暂时不可用，请稍后重试。": {
+    "ja": "クラウド認識を利用できません。後ほどお試しください。",
+    "en": "Cloud recognition is unavailable. Try again later."
+  },
+  "识谱服务暂时不可用。": {
+    "ja": "現在、楽譜認識を利用できません。",
+    "en": "Recognition is temporarily unavailable."
+  },
+  "识谱队列已满，请稍后再试。": {
+    "ja": "認識待ちの楽譜が多すぎます。後ほどお試しください。",
+    "en": "The queue is full. Try again later."
+  },
+  "等待超时，请稍后重试。": {
+    "ja": "待ち時間を超えました。もう一度お試しください。",
+    "en": "Request timed out. Try again later."
+  },
+  "第 {n} 页 · {stage}": {
+    "ja": "{n}ページ目 · {stage}",
+    "en": "Page {n} · {stage}"
+  },
+  "读取页面": {
+    "ja": "ページを読み込み中",
+    "en": "Reading page"
+  },
+  "处理扫描图": {
+    "ja": "画像を処理中",
+    "en": "Processing scan"
+  },
+  "分析谱线间距": {
+    "ja": "五線の間隔を解析中",
+    "en": "Measuring staff spacing"
+  },
+  "定位五线谱与声部": {
+    "ja": "五線とパートを検出中",
+    "en": "Finding staves and parts"
+  },
+  "识别谱号和调号": {
+    "ja": "音部記号と調号を認識中",
+    "en": "Reading clefs and key signatures"
+  },
+  "识别符杠": {
+    "ja": "連桁を認識中",
+    "en": "Reading beams"
+  },
+  "识别音符": {
+    "ja": "音符を認識中",
+    "en": "Reading notes"
+  },
+  "识别文字": {
+    "ja": "文字を認識中",
+    "en": "Recognizing text"
+  },
+  "分析小节": {
+    "ja": "小節を解析中",
+    "en": "Analyzing measures"
+  },
+  "组合和弦": {
+    "ja": "和音を構成中",
+    "en": "Grouping chords"
+  },
+  "识别连线": {
+    "ja": "スラーとタイを認識中",
+    "en": "Reading slurs and ties"
+  },
+  "识别音乐符号": {
+    "ja": "楽譜記号を認識中",
+    "en": "Recognizing symbols"
+  },
+  "推算节奏": {
+    "ja": "リズムを解析中",
+    "en": "Analyzing rhythm"
+  },
+  "整理谱面": {
+    "ja": "楽譜を整理中",
+    "en": "Assembling score"
+  },
+  "未找到本机的 Audiveris，请先安装或配置 AUDIVERIS_BIN。": {
+    "ja": "Audiveris をインストールするか、AUDIVERIS_BIN を設定してください。",
+    "en": "Install Audiveris or set AUDIVERIS_BIN."
+  },
+  "本机正在处理另一份乐谱，请稍后再试。": {
+    "ja": "別の楽譜を処理中です。後ほどお試しください。",
+    "en": "Another score is being processed. Try again later."
+  },
+  "请输入有效的页码或连续页码范围。": {
+    "ja": "ページ番号または連続する範囲を入力してください。",
+    "en": "Enter a page number or a consecutive range."
+  },
+  "请选择不超过 32 MB 的乐谱。": {
+    "ja": "32 MB 以下の楽譜を選択してください。",
+    "en": "Select a score up to 32 MB."
+  },
+  "文件格式异常，仅接受 PDF、PNG 或 JPEG。": {
+    "ja": "PDF、PNG、JPEG のみ対応しています。",
+    "en": "Invalid file. Select a PDF, PNG or JPEG."
+  },
+  "启动 Audiveris": {
+    "ja": "Audiveris を起動中",
+    "en": "Starting Audiveris"
+  },
+  "已超过 15 分钟，请缩小页码范围后重试。": {
+    "ja": "15分を超えました。ページを減らしてお試しください。",
+    "en": "Timed out after 15 minutes. Try fewer pages."
+  },
+  "未识别出可演奏的五线谱。请检查页码，换用清晰、端正的印刷谱，或尝试单页识别。": {
+    "ja": "演奏可能な五線譜が見つかりません。ページ指定を確認し、鮮明で傾きのない印刷譜を1ページずつお試しください。",
+    "en": "No playable staves found. Check the page range or try a single clear, straight page of printed music."
+  },
+  "结果过大，请分段转换。": {
+    "ja": "結果が大きすぎます。分割してお試しください。",
+    "en": "Result too large. Convert in sections."
+  },
+  "无法读取乐谱文件。": {
+    "ja": "楽譜を読み込めません。",
+    "en": "Cannot read the score."
+  },
+  "识谱程序中断，请检查 Audiveris 是否可运行。": {
+    "ja": "認識が中断されました。Audiveris の動作をご確認ください。",
+    "en": "Recognition stopped. Check that Audiveris can run."
+  },
+  "仅允许本机访问": {
+    "ja": "ローカル接続のみ対応しています。",
+    "en": "Local access only."
+  },
+  "请求地址有误": {
+    "ja": "リクエスト先が無効です。",
+    "en": "Invalid request address."
+  },
+  "请从本机 Honu Lab 页面发起转换。": {
+    "ja": "ローカル版 Honu Lab から変換を開始してください。",
+    "en": "Start conversion from the local Honu Lab page."
+  },
+  "未找到页面": {
+    "ja": "ページが見つかりません。",
+    "en": "Page not found."
+  }
+}

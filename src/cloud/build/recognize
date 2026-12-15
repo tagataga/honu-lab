@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+export HOME="$PWD" GDK_SCALE=1
+export XDG_DATA_HOME="$PWD/data" XDG_CACHE_HOME="$PWD/cache" XDG_CONFIG_HOME="$PWD/config"
+exec /opt/java/openjdk/bin/java -Xms128m -Xmx2g -XX:ActiveProcessorCount=1 -Duser.home="$PWD" -Djava.io.tmpdir="$PWD" -Djava.awt.headless=true -Dfile.encoding=UTF-8 --add-exports=java.desktop/sun.awt.image=ALL-UNNAMED --enable-native-access=ALL-UNNAMED -cp '/app/lib/audiveris.jar:/app/lib/*' Audiveris "$@"

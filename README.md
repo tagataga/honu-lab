@@ -1,0 +1,44 @@
+# Honu Lab 🐢
+
+[在线排练室](https://honu-lab.pages.dev/) · [日本語](docs/ja.md) · [English](docs/en.md) · [部署指南](docs/deployment.md)
+
+把总谱拆成可以单独练习的声部。打开《D 大调卡农》，点击第二小提琴左侧的乐器图标听它进入，再按大提琴的 **S**，就能听到两条旋律怎样重叠。
+
+![Honu Lab 的音符图和弦乐四重奏混音台](docs/rehearsal.png)
+
+## 开始排练
+
+- 直接试听《D 大调卡农》或《欢乐颂》。也可以拖入 MusicXML、MXL 或 MIDI。
+- **S** 可叠加多个独奏声部，**M** 单独静音。点击声部名更换音色，拖动滑块调节音量。
+- 切换音符图和五线谱，点击音符定位。空格播放或暂停，左右键切换小节，Home 返回开头。用循环按钮指定练习范围。
+- 顶部地球图标可切换简体中文、日本語和 English。首次访问按浏览器偏好顺序匹配，未匹配时使用英语。手动选择保存在当前站点的浏览器本地存储中，选「跟随浏览器」可恢复自动选择。切换语言会保留曲目、进度与混音。
+
+## PDF、图片与隐私
+
+数字乐谱和原谱预览在浏览器内处理。导入 PDF、PNG、JPEG 或 WebP 后，可以直接对照，也可以用 [Audiveris](https://audiveris.github.io/audiveris/) 识别印刷五线谱并下载 MXL。在线版的云端识谱需要单独的访问码，确认上传后会把整份文件通过 Cloudflare 发往 Oracle 处理。选择页码只限制识别范围。本机识谱无需访问码。
+
+MusicXML 支持按声部组织的 score-partwise，按谱面顺序演奏。反复记号、装饰音等可能省略。MIDI 支持格式 0 和 1，五线谱按十六分音符近似显示。识别纸谱后，请对照原谱核实节奏、声部和连线。刷新前记得保存转换结果。
+
+## 本地运行
+
+使用 Node.js 22 和 npm。在仓库根目录运行以下命令。
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+打开 [本机排练室](http://127.0.0.1:17643/)。也可以直接打开 `outputs/Honu-Lab.html` 离线练习。构建会把字体、采样和排版器嵌入 HTML。
+
+本机识谱需另行安装 Audiveris。如未自动找到，请将 `AUDIVERIS_BIN` 指向可执行文件，必要时将 `TESSDATA_PREFIX` 指向包含 `eng.traineddata` 的目录，再重启服务。Windows 用户构建后也可双击 `Start-Honu-Lab.cmd` 启动。
+
+## 开发
+
+- `npm test` 在构建后运行，使用本机 Google Chrome 测试播放、混音、文件解析、三语切换与移动布局。
+- `src/scores.js` 解析乐谱，`src/audio.js` 调度播放，`src/notation.js` 渲染五线谱。界面文案以中文为键，日语和英语在 `src/messages.json`。
+- [部署指南](docs/deployment.md) 介绍静态托管、可选识谱服务与本机识谱测试。仓库仅包含示例配置。
+
+## 第三方组件
+
+声音采样取自 S. Christian Collins 的 GeneralUser GS。五线谱使用 OpenSheetMusicDisplay，图标来自 Lucide，字体为 Inter。构建时会将第三方许可声明写入 HTML。Audiveris 由用户另行安装，遵循其自身许可。
