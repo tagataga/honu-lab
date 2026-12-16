@@ -329,7 +329,7 @@
   },
   "弦乐拨奏": {
     "ja": "ピチカート",
-    "en": "Pizzicato strings"
+    "en": "Pizzicato Strings"
   },
   "长笛": {
     "ja": "フルート",
@@ -882,5 +882,625 @@
   "未找到页面": {
     "ja": "ページが見つかりません。",
     "en": "Page not found."
+  },
+  "大钢琴": {
+    "ja": "グランドピアノ",
+    "en": "Acoustic Grand Piano"
+  },
+  "明亮钢琴": {
+    "ja": "ブライトピアノ",
+    "en": "Bright Acoustic Piano"
+  },
+  "电声大钢琴": {
+    "ja": "エレクトリックグランド",
+    "en": "Electric Grand Piano"
+  },
+  "酒吧钢琴": {
+    "ja": "ホンキートンクピアノ",
+    "en": "Honky-tonk Piano"
+  },
+  "电钢琴 1": {
+    "ja": "エレピ 1",
+    "en": "Electric Piano 1"
+  },
+  "电钢琴 2": {
+    "ja": "エレピ 2",
+    "en": "Electric Piano 2"
+  },
+  "羽管键琴": {
+    "ja": "チェンバロ",
+    "en": "Harpsichord"
+  },
+  "击弦古钢琴": {
+    "ja": "クラビネット",
+    "en": "Clavinet"
+  },
+  "钢片琴": {
+    "ja": "チェレスタ",
+    "en": "Celesta"
+  },
+  "钟琴": {
+    "ja": "グロッケン",
+    "en": "Glockenspiel"
+  },
+  "八音盒": {
+    "ja": "オルゴール",
+    "en": "Music Box"
+  },
+  "颤音琴": {
+    "ja": "ビブラフォン",
+    "en": "Vibraphone"
+  },
+  "马林巴": {
+    "ja": "マリンバ",
+    "en": "Marimba"
+  },
+  "木琴": {
+    "ja": "シロフォン",
+    "en": "Xylophone"
+  },
+  "管钟": {
+    "ja": "チューブラーベル",
+    "en": "Tubular Bells"
+  },
+  "扬琴": {
+    "ja": "ダルシマー",
+    "en": "Dulcimer"
+  },
+  "拉杆风琴": {
+    "ja": "ドローバーオルガン",
+    "en": "Drawbar Organ"
+  },
+  "打击风琴": {
+    "ja": "パーカッシブオルガン",
+    "en": "Percussive Organ"
+  },
+  "摇滚风琴": {
+    "ja": "ロックオルガン",
+    "en": "Rock Organ"
+  },
+  "教堂管风琴": {
+    "ja": "パイプオルガン",
+    "en": "Church Organ"
+  },
+  "簧风琴": {
+    "ja": "リードオルガン",
+    "en": "Reed Organ"
+  },
+  "手风琴": {
+    "ja": "アコーディオン",
+    "en": "Accordion"
+  },
+  "口琴": {
+    "ja": "ハーモニカ",
+    "en": "Harmonica"
+  },
+  "探戈手风琴": {
+    "ja": "バンドネオン",
+    "en": "Tango Accordion"
+  },
+  "尼龙弦吉他": {
+    "ja": "ナイロン弦ギター",
+    "en": "Acoustic Guitar (nylon)"
+  },
+  "钢弦吉他": {
+    "ja": "スチール弦ギター",
+    "en": "Acoustic Guitar (steel)"
+  },
+  "爵士电吉他": {
+    "ja": "ジャズギター",
+    "en": "Electric Guitar (jazz)"
+  },
+  "清音电吉他": {
+    "ja": "クリーンギター",
+    "en": "Electric Guitar (clean)"
+  },
+  "闷音电吉他": {
+    "ja": "ミュートギター",
+    "en": "Electric Guitar (muted)"
+  },
+  "过载吉他": {
+    "ja": "オーバードライブギター",
+    "en": "Overdriven Guitar"
+  },
+  "失真吉他": {
+    "ja": "ディストーションギター",
+    "en": "Distortion Guitar"
+  },
+  "吉他泛音": {
+    "ja": "ギターハーモニクス",
+    "en": "Guitar Harmonics"
+  },
+  "原声贝司": {
+    "ja": "アコースティックベース",
+    "en": "Acoustic Bass"
+  },
+  "指弹电贝司": {
+    "ja": "指弾きベース",
+    "en": "Electric Bass (finger)"
+  },
+  "拨片电贝司": {
+    "ja": "ピックベース",
+    "en": "Electric Bass (pick)"
+  },
+  "无品贝司": {
+    "ja": "フレットレスベース",
+    "en": "Fretless Bass"
+  },
+  "击弦贝司 1": {
+    "ja": "スラップベース 1",
+    "en": "Slap Bass 1"
+  },
+  "击弦贝司 2": {
+    "ja": "スラップベース 2",
+    "en": "Slap Bass 2"
+  },
+  "合成贝司 1": {
+    "ja": "シンセベース 1",
+    "en": "Synth Bass 1"
+  },
+  "合成贝司 2": {
+    "ja": "シンセベース 2",
+    "en": "Synth Bass 2"
+  },
+  "低音提琴": {
+    "ja": "コントラバス",
+    "en": "Contrabass"
+  },
+  "弦乐颤音": {
+    "ja": "トレモロストリングス",
+    "en": "Tremolo Strings"
+  },
+  "竖琴": {
+    "ja": "ハープ",
+    "en": "Orchestral Harp"
+  },
+  "定音鼓": {
+    "ja": "ティンパニ",
+    "en": "Timpani"
+  },
+  "弦乐群 1": {
+    "ja": "ストリングス 1",
+    "en": "String Ensemble 1"
+  },
+  "弦乐群 2": {
+    "ja": "ストリングス 2",
+    "en": "String Ensemble 2"
+  },
+  "合成弦乐 1": {
+    "ja": "シンセストリングス 1",
+    "en": "Synth Strings 1"
+  },
+  "合成弦乐 2": {
+    "ja": "シンセストリングス 2",
+    "en": "Synth Strings 2"
+  },
+  "合唱啊声": {
+    "ja": "クワイア",
+    "en": "Choir Aahs"
+  },
+  "人声呜声": {
+    "ja": "ボイス",
+    "en": "Voice Oohs"
+  },
+  "合成人声": {
+    "ja": "シンセボイス",
+    "en": "Synth Voice"
+  },
+  "管弦乐齐奏": {
+    "ja": "オーケストラヒット",
+    "en": "Orchestra Hit"
+  },
+  "长号": {
+    "ja": "トロンボーン",
+    "en": "Trombone"
+  },
+  "大号": {
+    "ja": "チューバ",
+    "en": "Tuba"
+  },
+  "弱音小号": {
+    "ja": "ミュートトランペット",
+    "en": "Muted Trumpet"
+  },
+  "圆号": {
+    "ja": "ホルン",
+    "en": "French Horn"
+  },
+  "铜管群": {
+    "ja": "ブラスセクション",
+    "en": "Brass Section"
+  },
+  "合成铜管 1": {
+    "ja": "シンセブラス 1",
+    "en": "Synth Brass 1"
+  },
+  "合成铜管 2": {
+    "ja": "シンセブラス 2",
+    "en": "Synth Brass 2"
+  },
+  "高音萨克斯": {
+    "ja": "ソプラノサックス",
+    "en": "Soprano Sax"
+  },
+  "中音萨克斯": {
+    "ja": "アルトサックス",
+    "en": "Alto Sax"
+  },
+  "次中音萨克斯": {
+    "ja": "テナーサックス",
+    "en": "Tenor Sax"
+  },
+  "上低音萨克斯": {
+    "ja": "バリトンサックス",
+    "en": "Baritone Sax"
+  },
+  "英国管": {
+    "ja": "イングリッシュホルン",
+    "en": "English Horn"
+  },
+  "短笛": {
+    "ja": "ピッコロ",
+    "en": "Piccolo"
+  },
+  "竖笛": {
+    "ja": "リコーダー",
+    "en": "Recorder"
+  },
+  "排箫": {
+    "ja": "パンフルート",
+    "en": "Pan Flute"
+  },
+  "吹瓶": {
+    "ja": "ボトルブロー",
+    "en": "Blown Bottle"
+  },
+  "尺八": {
+    "ja": "尺八",
+    "en": "Shakuhachi"
+  },
+  "哨笛": {
+    "ja": "ホイッスル",
+    "en": "Whistle"
+  },
+  "陶笛": {
+    "ja": "オカリナ",
+    "en": "Ocarina"
+  },
+  "方波主音": {
+    "ja": "矩形波リード",
+    "en": "Lead 1 (square)"
+  },
+  "锯齿波主音": {
+    "ja": "ノコギリ波リード",
+    "en": "Lead 2 (sawtooth)"
+  },
+  "汽笛主音": {
+    "ja": "カリオペ",
+    "en": "Lead 3 (calliope)"
+  },
+  "吹管主音": {
+    "ja": "チフリード",
+    "en": "Lead 4 (chiff)"
+  },
+  "电吉他主音": {
+    "ja": "チャランゴ",
+    "en": "Lead 5 (charang)"
+  },
+  "人声主音": {
+    "ja": "ボイスリード",
+    "en": "Lead 6 (voice)"
+  },
+  "五度主音": {
+    "ja": "フィフス",
+    "en": "Lead 7 (fifths)"
+  },
+  "贝司加主音": {
+    "ja": "ベース＆リード",
+    "en": "Lead 8 (bass + lead)"
+  },
+  "新时代铺底": {
+    "ja": "ニューエイジ",
+    "en": "Pad 1 (new age)"
+  },
+  "温暖铺底": {
+    "ja": "ウォーム",
+    "en": "Pad 2 (warm)"
+  },
+  "复音合成铺底": {
+    "ja": "ポリシンセ",
+    "en": "Pad 3 (polysynth)"
+  },
+  "合唱铺底": {
+    "ja": "クワイアパッド",
+    "en": "Pad 4 (choir)"
+  },
+  "弓弦铺底": {
+    "ja": "ボウド",
+    "en": "Pad 5 (bowed)"
+  },
+  "金属铺底": {
+    "ja": "メタリック",
+    "en": "Pad 6 (metallic)"
+  },
+  "光环铺底": {
+    "ja": "ハロー",
+    "en": "Pad 7 (halo)"
+  },
+  "扫频铺底": {
+    "ja": "スイープ",
+    "en": "Pad 8 (sweep)"
+  },
+  "雨声效果": {
+    "ja": "雨",
+    "en": "FX 1 (rain)"
+  },
+  "电影效果": {
+    "ja": "サウンドトラック",
+    "en": "FX 2 (soundtrack)"
+  },
+  "水晶效果": {
+    "ja": "クリスタル",
+    "en": "FX 3 (crystal)"
+  },
+  "大气效果": {
+    "ja": "アトモスフィア",
+    "en": "FX 4 (atmosphere)"
+  },
+  "明亮效果": {
+    "ja": "ブライトネス",
+    "en": "FX 5 (brightness)"
+  },
+  "精灵效果": {
+    "ja": "ゴブリン",
+    "en": "FX 6 (goblins)"
+  },
+  "回声效果": {
+    "ja": "エコー",
+    "en": "FX 7 (echoes)"
+  },
+  "科幻效果": {
+    "ja": "サイファイ",
+    "en": "FX 8 (sci-fi)"
+  },
+  "西塔琴": {
+    "ja": "シタール",
+    "en": "Sitar"
+  },
+  "班卓琴": {
+    "ja": "バンジョー",
+    "en": "Banjo"
+  },
+  "三味线": {
+    "ja": "三味線",
+    "en": "Shamisen"
+  },
+  "日本筝": {
+    "ja": "箏",
+    "en": "Koto"
+  },
+  "拇指琴": {
+    "ja": "カリンバ",
+    "en": "Kalimba"
+  },
+  "风笛": {
+    "ja": "バグパイプ",
+    "en": "Bag Pipe"
+  },
+  "民谣提琴": {
+    "ja": "フィドル",
+    "en": "Fiddle"
+  },
+  "唢呐": {
+    "ja": "シャナイ",
+    "en": "Shanai"
+  },
+  "叮当铃": {
+    "ja": "ティンクルベル",
+    "en": "Tinkle Bell"
+  },
+  "阿果果铃": {
+    "ja": "アゴゴ",
+    "en": "Agogo"
+  },
+  "钢鼓": {
+    "ja": "スチールドラム",
+    "en": "Steel Drums"
+  },
+  "木鱼": {
+    "ja": "ウッドブロック",
+    "en": "Woodblock"
+  },
+  "太鼓": {
+    "ja": "和太鼓",
+    "en": "Taiko Drum"
+  },
+  "旋律鼓": {
+    "ja": "メロディックタム",
+    "en": "Melodic Tom"
+  },
+  "合成鼓": {
+    "ja": "シンセドラム",
+    "en": "Synth Drum"
+  },
+  "反向镲": {
+    "ja": "リバースシンバル",
+    "en": "Reverse Cymbal"
+  },
+  "吉他品丝噪声": {
+    "ja": "フレットノイズ",
+    "en": "Guitar Fret Noise"
+  },
+  "呼吸声": {
+    "ja": "ブレスノイズ",
+    "en": "Breath Noise"
+  },
+  "海浪声": {
+    "ja": "波の音",
+    "en": "Seashore"
+  },
+  "鸟鸣": {
+    "ja": "鳥の声",
+    "en": "Bird Tweet"
+  },
+  "电话铃": {
+    "ja": "電話のベル",
+    "en": "Telephone Ring"
+  },
+  "直升机": {
+    "ja": "ヘリコプター",
+    "en": "Helicopter"
+  },
+  "掌声": {
+    "ja": "拍手",
+    "en": "Applause"
+  },
+  "枪声": {
+    "ja": "銃声",
+    "en": "Gunshot"
+  },
+  "木管": {
+    "ja": "木管",
+    "en": "Woodwinds"
+  },
+  "铜管": {
+    "ja": "金管",
+    "en": "Brass"
+  },
+  "键盘与拨弦": {
+    "ja": "鍵盤・撥弦",
+    "en": "Keys & harp"
+  },
+  "弦乐": {
+    "ja": "弦楽",
+    "en": "Strings"
+  },
+  "人声": {
+    "ja": "合唱",
+    "en": "Choir"
+  },
+  "其他": {
+    "ja": "その他",
+    "en": "Other"
+  },
+  "分组": {
+    "ja": "グループ",
+    "en": "Groups"
+  },
+  "视图密度": {
+    "ja": "表示密度",
+    "en": "Density"
+  },
+  "标准": {
+    "ja": "標準",
+    "en": "Standard"
+  },
+  "紧凑": {
+    "ja": "コンパクト",
+    "en": "Compact"
+  },
+  "混音总览": {
+    "ja": "ミキサー",
+    "en": "Mixer grid"
+  },
+  "筛选": {
+    "ja": "絞り込み",
+    "en": "Filter"
+  },
+  "全部": {
+    "ja": "すべて",
+    "en": "All"
+  },
+  "仅发声": {
+    "ja": "有効のみ",
+    "en": "Audible"
+  },
+  "仅独奏": {
+    "ja": "ソロのみ",
+    "en": "Solo"
+  },
+  "搜索声部": {
+    "ja": "パート検索",
+    "en": "Find parts"
+  },
+  "无匹配声部": {
+    "ja": "該当パートなし",
+    "en": "No matching parts"
+  },
+  "最近打开": {
+    "ja": "最近開いたファイル",
+    "en": "Recent files"
+  },
+  "清空历史": {
+    "ja": "履歴を消去",
+    "en": "Clear all"
+  },
+  "删除": {
+    "ja": "削除",
+    "en": "Delete"
+  },
+  "无法访问本机历史记录": {
+    "ja": "履歴を利用できません",
+    "en": "Local history unavailable"
+  },
+  "清空所有本机乐谱与排练记录？": {
+    "ja": "保存した楽譜と練習設定をすべて消去しますか？",
+    "en": "Clear all saved files and rehearsal settings on this device?"
+  },
+  "仅存本机，超过 25 份自动移除最早打开的文件。": {
+    "ja": "この端末に直近25件のみ保存します。",
+    "en": "Only the last 25 files are kept on this device."
+  },
+  "已重置混音、速度和循环": {
+    "ja": "ミックス・速度・ループをリセットしました",
+    "en": "Mix, speed and loop reset"
+  },
+  "重置混音、速度和循环": {
+    "ja": "ミックス・速度・ループをリセット",
+    "en": "Reset mix, speed and loop"
+  },
+  "在浏览器菜单中选择安装应用，或在 Safari 的分享菜单中选择添加到主屏幕。联网打开过的乐谱音色可离线使用。": {
+    "ja": "ブラウザのインストール、または Safari の共有からホーム画面に追加できます。保存済みの音色はオフラインでも使えます。",
+    "en": "Select Install app in your browser menu or Add to Home Screen in Safari’s Share menu. Cached sounds work offline."
+  },
+  "离线缓存不可用": {
+    "ja": "オフライン保存が利用できません",
+    "en": "Offline cache unavailable"
+  },
+  "加载音色": {
+    "ja": "音色を読み込み中",
+    "en": "Loading sounds"
+  },
+  "部分音色不可用，使用基础音色": {
+    "ja": "一部の音色が使えないため代替音で再生します",
+    "en": "Some sounds unavailable. Using basic tones."
+  },
+  "从 Google Drive 选择": {
+    "ja": "Google ドライブから選択",
+    "en": "Choose from Google Drive"
+  },
+  "无法连接 Google Drive，请重试或选择本地文件": {
+    "ja": "Google ドライブに接続できません。再試行するか端末のファイルを選択してください",
+    "en": "Google Drive unavailable. Retry or choose a local file."
+  },
+  "正在连接…": {
+    "ja": "接続中…",
+    "en": "Connecting…"
+  },
+  "授权并选择文件": {
+    "ja": "許可してファイルを選択",
+    "en": "Authorize and choose a file"
+  },
+  "请选择支持的乐谱文件": {
+    "ja": "対応する楽譜ファイルを選択してください",
+    "en": "Choose a supported score file"
+  },
+  "文件超过 32 MB": {
+    "ja": "ファイルが 32 MB を超えています",
+    "en": "File exceeds 32 MB"
+  },
+  "搜索音色": {
+    "ja": "音色を検索",
+    "en": "Search sounds"
   }
 }

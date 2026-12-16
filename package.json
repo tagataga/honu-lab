@@ -1,11 +1,13 @@
 {
   "name": "honu-lab",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "cd src && node build.cjs",
     "start": "cd src && node server.cjs",
-    "test": "cd src && node look.cjs && node test.cjs && node language-test.cjs",
+    "test": "cd src && node look.cjs && node test.cjs && node language-test.cjs && node midi-test.cjs && node rehearsal-test.cjs",
     "test:omr": "cd src && node backend-test.cjs && node sheet-test.cjs && node omr-test.cjs",
+    "test:pages": "npm run stage:pages && cd src && node pwa-test.cjs && node drive-test.cjs",
     "stage:pages": "cd src/cloud/site && node stage.cjs"
   },
   "dependencies": {
@@ -18,7 +20,8 @@
     "midi-file": "^1.2.4",
     "opensheetmusicdisplay": "^3.0.0",
     "playwright-core": "^1.66.0",
-    "soundfont2": "^0.5.0"
+    "soundfont2": "^0.5.0",
+    "spessasynth_core": "4.4.16"
   },
   "devDependencies": {
     "prettier": "^3.10.3"

@@ -1,3 +1,8 @@
+import { driveButton } from "./drive.js";
+import { setupMedia } from "./media.js";
+import { prepareSounds } from "./packs.js";
+import { remember, save, restore, historyList } from "./history.js";
+import { mixer } from "./mixer.js";
 import { tr, bindTranslations, setupLanguage } from "./i18n.js";
 import {
   Globe,
@@ -114,6 +119,19 @@ let score,
   timer,
   paperURL,
   level = 0.76;
+let updateMixer;
+function persist() {
+  save(player)?.catch(() => tell("无法访问本机历史记录"));
+}
+async function record(file, data, source) {
+  try {
+    return await remember(file, data, source);
+  } catch {
+    setTimeout(() => tell("无法访问本机历史记录"), 1200);
+  }
+}
+setupMedia(player);
+player.onLoopChange = persist;
 function show(id, txt) {
   if ($(id).textContent !== String(txt)) $(id).textContent = txt;
 }
@@ -184,18 +202,26 @@ function instrument(key) {
  <path d="M-4.5 28l-1.3 5M5.8 28l-1.3 5" stroke-width="1.35"/>
  ${cello ? '<path d="M0 44v5"/>' : ""}</g></g></svg>`;
 }
-function load(data) {
+function load(data, record) {
   closeMenus();
   invalidateSheet();
   score = data;
   player.load(score);
 
-  show("rate", "1.0×");
+  score.historyId = record?.id;
+  restore(player, record?.settings, tones);
+  $("density").value = score.parts.length >= 8 ? "compact" : "normal";
+  $("grouped").checked = score.parts.length >= 8;
+  $("filter").value = "all";
+  $("search").value = "";
+  show("rate", player.rate === 1 ? "1.0×" : player.rate + "×");
+  prepareSounds(score.parts);
   renderScore();
 }
 function renderScore() {
   const demo = score.id !== undefined;
   const title = demo ? tr(score.title) : score.title;
+  player.metadata?.(title, demo ? tr(score.composer) : score.composer);
   show("title", title);
   $("title").title = title;
   show("source", demo ? tr("示例曲目") : score.kind);
@@ -223,7 +249,12 @@ function renderScore() {
         : tr(p.name).replace(/^声部 (\d+)/, (_, n) => tr("声部 {n}", { n }));
     const count = (used.get(base) || 0) + 1;
     used.set(base, count);
-    const name = base + (count > 1 ? " " + count : "");
+    const name =
+      base +
+      (p.switched
+        ? " · Ch " + (p.channel + 1) + " / GM " + ((p.program ?? 0) + 1)
+        : "") +
+      (count > 1 ? " " + count : "");
     p.displayName = name;
     row.className = "track";
     row.style.setProperty("--accent", color);
@@ -319,14 +350,16 @@ function renderScore() {
     };
   });
   $("tracks").scrollTop = 0;
-  sync();
+  $("quick").scrollTop = 0;
+  updateMixer = mixer(rows, sync, size);
+  sync(false);
   size();
   if (!$("sheet").hidden) switchMode("staff");
 }
 function chooseTone(p) {
   modal(
     "选择音色",
-    '<p id="target"></p><div class="choices">' +
+    '<p id="target"></p><input id="toneSearch" type="search" aria-label="搜索音色" placeholder="搜索音色"><div class="choices">' +
       Object.entries(tones)
         .map(
           ([key, name]) =>
@@ -341,6 +374,11 @@ function chooseTone(p) {
         .join("") +
       "</div>",
   );
+  $("toneSearch").oninput = () => {
+    const term = $("toneSearch").value.trim().toLowerCase();
+    for (const el of $("content").querySelectorAll("[data-key]"))
+      el.hidden = !el.textContent.toLowerCase().includes(term);
+  };
   show(
     "target",
     p.displayName +
@@ -353,12 +391,13 @@ function chooseTone(p) {
       (btn) =>
         (btn.onclick = () => {
           player.restart(() => (p.tone = btn.dataset.key));
+          prepareSounds(score.parts);
           close();
           sync();
         }),
     );
 }
-function sync() {
+function sync(store = true) {
   player.mix();
   rows.forEach(({ row, p, badge, label, solo, mute, input, quick }) => {
     pressed(solo, p.solo);
@@ -377,12 +416,20 @@ function sync() {
     range(input, Math.round(p.vol * 100));
     input.title = p.displayName + " · " + tr("音量") + " " + input.value + "%";
   });
+  updateMixer();
+  if (store) persist();
   lastTime = -1;
 }
 $("reset").onclick = () => {
-  player.restart(() => player.reset());
+  player.restart(() => {
+    player.rate = 1;
+    player.loop = null;
+    player.reset();
+  });
+  prepareSounds(score.parts);
+  show("rate", "1.0×");
   sync();
-  tell("已恢复全部声部和默认音量、音色");
+  tell("已重置混音、速度和循环");
 };
 function clock(t, total = false) {
   let sec = total ? Math.round(t) : Math.floor(t + 0.0001);
@@ -395,7 +442,7 @@ function clock(t, total = false) {
 function size() {
   const w = Math.max(
     1,
-    $("tracks").clientWidth - document.querySelector(".channel").offsetWidth,
+    $("tracks").clientWidth - document.querySelector(".mixHead").offsetWidth,
   );
   $("ruler").style.width = w + "px";
   document.querySelector(".headArea").style.width = w + "px";
@@ -450,6 +497,7 @@ function paint(r, t) {
   r.lit = lit;
   r.badge.classList.toggle("active", !!lit);
   r.quick.classList.toggle("active", !!lit);
+  if (!h) return;
   c.clearRect(0, 0, w, h);
   for (let bar of bars) {
     const left = x(bar.q),
@@ -491,6 +539,7 @@ function paint(r, t) {
   }
 }
 function draw() {
+  if (document.hidden) return;
   const t = Math.min(player.time, score.duration);
   if (wasPlaying === player.playing && t === lastTime) return;
   if (wasPlaying !== player.playing) {
@@ -534,10 +583,20 @@ function draw() {
   rows.forEach((r) => paint(r, t));
   follow(t);
 }
+let animation;
 function frame() {
+  if (document.hidden) return;
   draw();
-  requestAnimationFrame(frame);
+  animation = requestAnimationFrame(frame);
 }
+document.addEventListener("visibilitychange", () => {
+  cancelAnimationFrame(animation);
+  if (!document.hidden) {
+    lastTime = -1;
+    frame();
+  }
+});
+window.addEventListener("online", () => prepareSounds(score.parts));
 $("mix").addEventListener("click", (e) => {
   let el = e.target.closest(".seekable");
   if (el) {
@@ -553,7 +612,10 @@ function toggle() {
   else player.play();
 }
 function step(i) {
-  const k = Math.min(score.bars.length - 1, Math.max(0, barIdx + i));
+  const k = Math.min(
+    score.bars.length - 1,
+    Math.max(0, locate(score.bars, player.time + 1e-6, "t") + i),
+  );
   player.seek(score.bars[k].t);
 }
 $("play").onclick = toggle;
@@ -599,6 +661,7 @@ $("speed").onclick = () => {
     btn.onclick = () => {
       player.restart(() => (player.rate = +btn.dataset.rate));
       show("rate", btn.textContent);
+      persist();
       lastTime = -1;
       closeMenus();
     };
@@ -644,6 +707,7 @@ $("loop").onclick = () => {
     player.pause();
     player.loop = { from, to, a, b };
     player.pos = player.loop.a;
+    persist();
     player.play();
     close();
     lastTime = -1;
@@ -651,6 +715,7 @@ $("loop").onclick = () => {
   if (l)
     $("cancel").onclick = () => {
       player.restart(() => (player.loop = null));
+      persist();
       lastTime = -1;
       close();
     };
@@ -676,11 +741,15 @@ $("library").onclick = () => {
   Array.from($("examples").children).forEach(
     (btn, i) => (btn.onclick = () => load(example(i))),
   );
+  const recent = document.createElement("section");
+  recent.className = "recent";
+  $("examples").append(recent);
+  historyList(recent, openFile, tell);
   pop("library", "examples");
 };
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeMenus();
-  if (e.target.tagName === "SELECT") return;
+  if (e.target.matches("select,input[type=search]")) return;
   if ($("modal").open || e.altKey || e.metaKey || e.ctrlKey) return;
   if (e.code === "Space") {
     e.preventDefault();
@@ -731,7 +800,7 @@ const converter = setupConversion({
   receive: openFile,
   importResult: async (file) => {
     const parsed = await readScore(file);
-    load(parsed);
+    load(parsed, await record(file, parsed));
     switchMode("staff");
     return parsed;
   },
@@ -755,12 +824,20 @@ $("import").onclick = () => {
       "</small>",
   );
   $("pick").onclick = choose;
+  driveButton($("content"), openFile, close, tell);
+  const recent = document.createElement("section");
+  recent.className = "recent";
+  $("content").append(recent);
+  historyList(recent, openFile, tell);
 };
 $("help").onclick = () => {
   modal(
     "使用帮助",
     "<p><strong>试听和混音</strong></p><p>点击乐器图标即可单独试听，点声部名可换音色。用 S 选中一个或多个独奏声部，M 单独静音。重置可恢复全部声部。</p><p><strong>定位与排练</strong></p><p>点击音符区跳转，点击标尺回到该小节开头。用空格播放或暂停，方向键切换小节，Home 回到开头。循环按钮可设置起止小节。</p><p><strong>导入范围</strong></p><p>按谱面顺序演奏 MusicXML（partwise），按乐器和谱表拆分，反复记号、装饰音等可能省略。MIDI 0/1 按音轨和通道等拆分。音色采用近似匹配，可手动调整。</p>" +
       guide +
+      (__SITE__
+        ? "<p>在浏览器菜单中选择安装应用，或在 Safari 的分享菜单中选择添加到主屏幕。联网打开过的乐谱音色可离线使用。</p>"
+        : "") +
       "<p><small>采样来自 GeneralUser GS · S. Christian Collins</small></p>",
   );
 };
@@ -774,7 +851,7 @@ function removePaper() {
 }
 $("closePaper").onclick = removePaper;
 $("fold").onclick = () => switchMode($("paperView").hidden ? "paper" : "roll");
-async function openFile(file) {
+async function openFile(file, source) {
   if (!file) return;
   closeMenus();
   close();
@@ -799,12 +876,13 @@ async function openFile(file) {
       $("paper").hidden = false;
       converter.setFile(file);
       switchMode("paper");
+      void record(file, null, source);
       show("paperName", tr("对照谱") + " · " + file.name);
       tell("已显示原谱。点击「识谱转换」生成可播放的声部。");
       return;
     }
     const result = await readScore(file);
-    load(result);
+    load(result, await record(file, result, source));
     tell(tr("已导入 {n} 个声部", { n: score.parts.length }));
   } catch (err) {
     modal(
@@ -849,3 +927,8 @@ setupLanguage(() => {
 load(example(0));
 new ResizeObserver(size).observe($("mix"));
 frame();
+
+if (__SITE__ && "serviceWorker" in navigator)
+  navigator.serviceWorker
+    .register("./sw.js")
+    .catch(() => tell("离线缓存不可用"));

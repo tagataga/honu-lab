@@ -1,6 +1,15 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101115">
+<!--PWA-->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Honu Lab">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<!--END PWA-->
 <title>Honu Lab · 海龟实验室 · 分声部排练室</title>
 <link rel="icon" href="data:image/svg+xml,ICONDATA">
 <style>/*STYLE*/</style></head>
@@ -33,10 +42,17 @@
 <div id="sheetScroll"><div id="sheetMessage">正在排版五线谱…</div><div id="notation"></div><div id="barGlow" hidden></div><div id="beatLine" hidden></div></div>
 </section>
 <section id="mix" class="card">
-<div class="heading"><div class="mixHead"><div><i data-i="SlidersHorizontal" data-size="17"></i>声部混音</div><button id="reset" title="重置音量、音色和独奏/静音状态"><i data-i="RotateCcw" data-size="14"></i>重置</button></div>
+<div class="mixTools">
+<label><input type="checkbox" id="grouped">分组</label>
+<select id="density" aria-label="视图密度"><option value="normal">标准</option><option value="compact">紧凑</option><option value="grid">混音总览</option></select>
+<select id="filter" aria-label="筛选"><option value="all">全部</option><option value="on">仅发声</option><option value="solo">仅独奏</option></select>
+<input id="search" type="search" placeholder="搜索声部" aria-label="搜索声部">
+</div>
+<div class="rollBody">
+<div class="heading"><div class="mixHead"><div><i data-i="SlidersHorizontal" data-size="17"></i>声部混音</div><button id="reset" title="重置混音、速度和循环"><i data-i="RotateCcw" data-size="14"></i>重置</button></div>
 <div id="ruler" class="seekable"></div></div>
-<div id="tracks"></div>
-<div class="headArea"><div id="needle"></div></div>
+<div id="tracks"></div><p id="empty" hidden>无匹配声部</p>
+<div class="headArea"><div id="needle"></div></div></div>
 </section>
 <section id="player" class="card">
 <div id="progress"><time id="current">00:00</time><div class="seekline"><div id="loopZone" hidden></div><input id="seek" type="range" aria-label="播放进度" min="0" max="10000" value="0"></div><time id="total"></time></div>
@@ -56,5 +72,5 @@
 </main>
 <dialog id="modal"><div class="dialogHead"><h2></h2><button id="close" aria-label="关闭"><i data-i="X" data-size="21"></i></button></div><div id="content"></div></dialog>
 <input type="file" id="file" accept=".xml,.musicxml,.mxl,.mid,.midi,.pdf,.png,.jpg,.jpeg,.webp" hidden>
-<div id="drop" hidden>松开以导入乐谱</div><div id="toast" role="status" hidden></div>
+<div id="loading" role="status" hidden></div><div id="drop" hidden>松开以导入乐谱</div><div id="toast" role="status" hidden></div>
 <script>/*SCRIPT*/</script></body></html>

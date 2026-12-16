@@ -1,4 +1,4 @@
-import messages from "./messages.json";
+import messages from "./messages.json" with { type: "json" };
 
 const key = "honu-lab.language";
 const labels = { zh: "中文", ja: "日本語", en: "EN" };

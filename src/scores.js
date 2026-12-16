@@ -1,58 +1,59 @@
 import { parseMidi } from "midi-file";
 import { unzipSync } from "fflate";
-export const tones = {
-  violin: "小提琴",
-  viola: "中提琴",
-  cello: "大提琴",
-  pizz: "弦乐拨奏",
-  flute: "长笛",
-  clarinet: "单簧管",
-  oboe: "双簧管",
-  bassoon: "巴松管",
-  piano: "钢琴",
-  guitar: "吉他",
-  trumpet: "小号",
-  drum: "打击乐",
-};
-const gm = (n) =>
-  n >= 24 && n < 32
-    ? "guitar"
-    : n >= 32 && n < 40
-      ? "pizz"
-      : n === 41
-        ? "viola"
-        : n === 42 || n === 43
-          ? "cello"
-          : n === 45
-            ? "pizz"
-            : n >= 40 && n < 53
-              ? "violin"
-              : n >= 56 && n < 64
-                ? "trumpet"
-                : n === 71
-                  ? "clarinet"
-                  : n === 70
-                    ? "bassoon"
-                    : n === 68 || n === 69
-                      ? "oboe"
-                      : n >= 64 && n < 80
-                        ? "flute"
-                        : "piano";
-function tone(name, program) {
-  for (const [k, p] of Object.entries({
-    viola: /viola|中提琴/i,
-    cello: /cello|大提琴|contrabass/i,
-    violin: /violin|violino|小提琴/i,
-    oboe: /oboe|双簧/i,
-    bassoon: /bassoon|巴松/i,
-    clarinet: /clarinet|单簧/i,
-    flute: /flute|piccolo|笛/i,
-    guitar: /guitar|吉他/i,
-    trumpet: /trumpet|小号/i,
-    drum: /drum|percussion|打击/i,
-  }))
-    if (p.test(name)) return k;
-  return gm(program);
+import { tones, gm, tone, matchTone, gmNames } from "./instruments.js";
+export { tones };
+function meta(text) {
+  const raw = text.replace(/\0/g, "").trim();
+  // midi-file exposes text bytes as Latin-1.
+  try {
+    return new TextDecoder("utf-8", { fatal: true })
+      .decode(Uint8Array.from(raw, (c) => c.charCodeAt(0)))
+      .trim();
+  } catch {
+    return raw;
+  }
+}
+const normalized = (s) =>
+  s
+    .toLowerCase()
+    .replace(/\.midi?$/, "")
+    .replace(/[\s_.-]/g, "");
+function midiPart(part, trackName, multiple, blocked) {
+  const { channel, program, instrument } = part;
+  const valid = (s) =>
+    s &&
+    !blocked.has(normalized(s)) &&
+    !/^(?:track|untitled|part|channel|midi(?:track)?|instrument|音轨|トラック)\d*$/i.test(
+      normalized(s),
+    );
+  const named = valid(instrument) && matchTone(instrument);
+  const track = valid(trackName) && matchTone(trackName);
+  const base = channel === 9 ? "drum" : gm(program);
+  const fits = (t) =>
+    t &&
+    (t === base ||
+      (channel !== 9 &&
+        (program == null ||
+          program === 0 ||
+          (base === "strings" &&
+            ["violin", "viola", "cello", "contrabass"].includes(t)) ||
+          (base === "brass" &&
+            ["horn", "trumpet", "trombone", "tuba"].includes(t)))));
+  const keep =
+    !multiple &&
+    fits(track) &&
+    (!fits(named) || named === track || named === base);
+  const useInstrument =
+    valid(instrument) &&
+    (!named || fits(named)) &&
+    (!multiple || named === base || part.scoped);
+  part.tone = keep ? track : (useInstrument && named) || base;
+  part.name = keep
+    ? trackName
+    : useInstrument
+      ? instrument
+      : (gmNames[program] ?? tones[base]);
+  part.autoName = !keep && !useInstrument;
 }
 const note = (q, d, p, v = 0.8) => ({ q, d, p, v });
 export const demos = [
@@ -280,6 +281,7 @@ function prepare({
       clicks.push({ t: seconds(x), accent: x === bar.q });
   });
   for (let part of parts) {
+    for (const e of part.controls || []) e.t = seconds(e.q);
     let max = 0,
       lo = 128,
       hi = 0;
@@ -314,10 +316,19 @@ function midi(data, title) {
   let parts = [],
     tempos = [],
     meters = [];
+  const blocked = new Set([normalized(title)]);
+  const conductor = tracks[0];
+  if (!conductor.some((e) => e.type === "noteOn"))
+    for (const e of conductor)
+      if (e.type === "trackName") blocked.add(normalized(meta(e.text)));
   for (let track of tracks) {
     let q = 0,
       groups = new Map(),
       name = "",
+      instrument = "",
+      prefix,
+      channelNames = {},
+      controls = {},
       prog = {},
       held = {},
       pedal = {},
@@ -332,7 +343,14 @@ function midi(data, title) {
         key = ch + "-" + e.noteNumber;
       switch (e.type) {
         case "trackName":
-          name = e.text.trim();
+          name = meta(e.text);
+          break;
+        case "channelPrefix":
+          prefix = e.channel;
+          break;
+        case "instrumentName":
+          if (prefix == null) instrument = meta(e.text);
+          else channelNames[prefix] = meta(e.text);
           break;
         case "setTempo":
           tempos.push({ q, bpm: 60000000 / e.microsecondsPerBeat });
@@ -344,19 +362,29 @@ function midi(data, title) {
           prog[ch] = e.programNumber;
           break;
         case "controller":
+          if ([7, 11].includes(e.controllerType)) {
+            const events = (controls[ch] ??= []);
+            const state = events.at(-1) ?? { volume: 1, expression: 1 };
+            events.push({
+              ...state,
+              q,
+              [e.controllerType === 7 ? "volume" : "expression"]: e.value / 127,
+            });
+          }
           if (e.controllerType === 64) {
             pedal[ch] = e.value >= 64;
             if (!pedal[ch]) release(ch);
           }
           break;
         case "noteOn": {
-          let k = ch + ":" + (prog[ch] || 0),
-            tone = ch === 9 ? "drum" : gm(prog[ch] || 0);
+          const program = ch === 9 ? 128 : prog[ch],
+            k = ch + ":" + (program ?? 0);
           if (!groups.has(k))
             groups.set(k, {
-              name: name || tones[tone],
-              autoName: !name,
-              tone,
+              channel: ch,
+              program,
+              instrument: channelNames[ch] ?? instrument,
+              scoped: ch in channelNames,
               notes: [],
             });
           let n = note(q, 0.25, e.noteNumber, e.velocity / 127);
@@ -374,7 +402,15 @@ function midi(data, title) {
       }
     }
     for (let ch in sustained) release(ch);
-    parts.push(...groups.values());
+    for (const part of groups.values()) {
+      midiPart(part, name, groups.size > 1, blocked);
+      delete part.scoped;
+      part.controls = controls[part.channel] || [];
+      part.switched = [...groups.values()].some(
+        (other) => other !== part && other.channel === part.channel,
+      );
+      parts.push(part);
+    }
   }
   return prepare({ title, kind: "MIDI", parts, tempos, meters });
 }
@@ -408,7 +444,16 @@ function musicxml(data, filename) {
       (x) => x.id === part.id,
     );
     const name = val(info, "part-name", "声部 " + (parts.length + 1)),
-      instrument = tone(name, +val(info, "midi-program") - 1);
+      instrument = tone(
+        name + " " + val(info, "instrument-name"),
+        +val(info, "midi-program") - 1,
+      );
+    const percussionKeys = new Map(
+      Array.from(info?.querySelectorAll("midi-instrument") || [], (item) => [
+        item.id,
+        +val(item, "midi-unpitched", "39") - 1,
+      ]),
+    );
     let groups = new Map(),
       ties = new Map(),
       div = 1,
@@ -468,7 +513,9 @@ function musicxml(data, filename) {
                 ] +
                 Number(val(pitch, "alter")) +
                 transpose
-              : 38;
+              : (percussionKeys.get(el.querySelector("instrument")?.id) ??
+                percussionKeys.values().next().value ??
+                38);
             if (p >= 0 && p < 128) {
               const key = staff + "-" + voice + "-" + p;
               if (!groups.has(staff))

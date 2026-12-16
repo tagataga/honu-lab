@@ -1,3 +1,4 @@
+// Small embedded fallback for the standalone HTML. Pages uses render-bank.cjs.
 const fs = require("fs");
 const { SoundFont2 } = require("soundfont2");
 const sf = new SoundFont2(

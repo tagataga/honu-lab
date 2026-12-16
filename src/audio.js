@@ -1,4 +1,35 @@
-import bank from "./bank.json";
+import { createClock } from "./media.js";
+import { getSample } from "./packs.js";
+const seats = {
+  violin: -0.58,
+  viola: 0.09,
+  cello: 0.44,
+  contrabass: 0.64,
+  harp: -0.67,
+  flute: -0.24,
+  piccolo: -0.32,
+  oboe: 0.13,
+  clarinet: -0.12,
+  bassoon: 0.26,
+  horn: -0.44,
+  trumpet: 0.24,
+  trombone: 0.46,
+  tuba: 0.58,
+  timpani: -0.21,
+  drum: 0.31,
+  piano: -0.28,
+  strings: -0.1,
+};
+function panFor(p) {
+  if (p.original === "violin" && /II|2|二/.test(p.name)) return -0.31;
+  return seats[p.original] ?? 0;
+}
+function resetControls(ch, part, t) {
+  const events = part.controls || [];
+  const i = locate(events, t, "t");
+  ch.control = events[i]?.t <= t ? i : 0;
+  ch.resetTime = t;
+}
 import { locate } from "./scores.js";
 export class Player {
   constructor() {
@@ -37,11 +68,17 @@ export class Player {
     this.out = c.createGain();
     this.out.connect(comp).connect(c.destination);
     this.room = c.createConvolver();
-    let ir = c.createBuffer(2, Math.floor(c.sampleRate * 1.45), c.sampleRate);
+    let ir = c.createBuffer(2, Math.floor(c.sampleRate * 2.35), c.sampleRate);
     for (let k = 0; k < 2; k++) {
       let x = ir.getChannelData(k);
-      for (let j = 0; j < x.length; j++)
-        x[j] = (Math.random() * 2 - 1) * (1 - j / x.length) ** 3;
+      let tail = 0;
+      for (let j = Math.round(c.sampleRate * 0.025); j < x.length; j++) {
+        tail = tail * 0.72 + (Math.random() * 2 - 1) * 0.28;
+        x[j] = tail * Math.exp((-6.8 * j) / x.length);
+      }
+      for (const ms of [16, 28, 39, 62])
+        x[Math.round((c.sampleRate * (ms + k * 2)) / 1000)] =
+          5 * Math.exp(-ms / 70);
     }
     this.room.buffer = ir;
     let wet = c.createGain();
@@ -62,11 +99,12 @@ export class Player {
     return this.loop?.b ?? this.score.duration;
   }
   play() {
+    if (this.playing) return;
+    this.activate?.();
     this.init();
-    this.ctx.resume();
+    this.ctx.resume().catch(() => this.pause());
     if (this.pos >= this.stop - 0.001 || this.pos < (this.loop?.a ?? 0))
       this.pos = this.loop?.a ?? 0;
-    if (this.playing) return;
     const c = this.ctx;
     this.running = new Set();
     this.bus = c.createGain();
@@ -77,10 +115,16 @@ export class Player {
     this.channels = this.score.parts.map((p, i) => {
       let gain = c.createGain(),
         pan = c.createStereoPanner();
-      pan.pan.value =
-        this.score.parts.length === 1 ? 0 : [-0.47, 0.43, -0.19, 0.18][i % 4];
-      gain.connect(pan).connect(this.bus);
-      return { gain, index: locate(p.notes, this.pos, "until") };
+      pan.pan.value = this.score.parts.length === 1 ? 0 : panFor(p);
+      const expression = c.createGain();
+      expression.connect(gain).connect(pan).connect(this.bus);
+      const ch = {
+        gain,
+        expression,
+        index: locate(p.notes, this.pos, "until"),
+      };
+      resetControls(ch, p, this.pos);
+      return ch;
     });
     this.tickIndex = locate(this.score.clicks, this.pos, "t");
     this.playing = true;
@@ -88,13 +132,15 @@ export class Player {
     this.cursorTime = this.anchor = c.currentTime + 0.026;
     this.cursorStart = this.pos;
     this.schedule();
-    this.timer = setInterval(() => this.schedule(), 28);
+    this.stopClock = createClock(() => this.schedule());
+    this.state?.();
   }
   pause() {
     if (!this.playing) return;
     this.pos = Math.min(this.time, this.stop);
     this.playing = false;
-    clearInterval(this.timer);
+    this.stopClock?.();
+    this.state?.();
     let old = this.bus;
     old.gain.setTargetAtTime(0, this.ctx.currentTime, 0.004);
     for (const source of this.running)
@@ -105,9 +151,12 @@ export class Player {
     const resume = this.playing;
     this.pause();
     this.pos = Math.max(0, Math.min(t, this.score.duration));
-    if (this.loop && (this.pos < this.loop.a || this.pos >= this.loop.b))
+    if (this.loop && (this.pos < this.loop.a || this.pos >= this.loop.b)) {
       this.loop = null;
+      this.onLoopChange?.();
+    }
     if (resume) this.play();
+    else this.position?.(true);
   }
   restart(fn) {
     const resume = this.playing;
@@ -132,12 +181,14 @@ export class Player {
     }
   }
   schedule() {
+    if (!this.playing) return;
+    this.position?.();
     if (!this.loop && this.time >= this.stop) {
       this.pause();
       return;
     }
     // Schedule both sides of a loop boundary against the same audio clock.
-    const horizon = this.ctx.currentTime + 0.16;
+    const horizon = this.ctx.currentTime + (document.hidden ? 1.9 : 0.18);
     while (this.cursorTime < horizon) {
       const end = this.cursorTime + (this.stop - this.cursorStart) / this.rate;
       this.queue(
@@ -152,14 +203,11 @@ export class Player {
       this.cursorTime =
         end +
         Math.max(0, Math.floor((this.ctx.currentTime - end) / length)) * length;
-      this.channels.forEach(
-        (ch, i) =>
-          (ch.index = locate(
-            this.score.parts[i].notes,
-            this.cursorStart,
-            "until",
-          )),
-      );
+      this.channels.forEach((ch, i) => {
+        const part = this.score.parts[i];
+        ch.index = locate(part.notes, this.cursorStart, "until");
+        resetControls(ch, part, this.cursorStart);
+      });
       this.tickIndex = locate(this.score.clicks, this.cursorStart, "t");
     }
   }
@@ -168,24 +216,42 @@ export class Player {
       this.cursorTime +
       (Math.max(this.cursorStart, t) - this.cursorStart) / this.rate;
     this.channels.forEach((ch, i) => {
-      const { notes, tone } = this.score.parts[i];
+      const part = this.score.parts[i],
+        { notes, controls = [] } = part;
+      if (ch.resetTime !== undefined) {
+        ch.expression.gain.setValueAtTime(1, at(ch.resetTime));
+        ch.resetTime = undefined;
+      }
+      while (ch.control < controls.length && controls[ch.control].t < ahead) {
+        const e = controls[ch.control++];
+        ch.expression.gain.setTargetAtTime(
+          e.volume * e.expression,
+          at(e.t),
+          0.006,
+        );
+      }
       while (ch.index < notes.length && notes[ch.index].t < ahead) {
         let n = notes[ch.index++];
-        if (n.end > this.cursorStart + 0.001)
+        if (
+          n.end > this.cursorStart + 0.001 &&
+          at(Math.min(this.stop, n.end)) > this.ctx.currentTime
+        )
           this.sound(
-            ch.gain,
-            tone,
+            ch.expression,
+            part,
             n,
-            at(n.t),
+            Math.max(this.ctx.currentTime, at(n.t)),
             at(Math.min(this.stop, n.end)),
-            i,
           );
       }
     });
     let clicks = this.score.clicks;
     while (this.tickIndex < clicks.length && clicks[this.tickIndex].t < ahead) {
       let beat = clicks[this.tickIndex++];
-      if (beat.t >= this.cursorStart - 0.001)
+      if (
+        beat.t >= this.cursorStart - 0.001 &&
+        at(beat.t) >= this.ctx.currentTime - 0.03
+      )
         this.hit(
           this.tickBus,
           at(beat.t),
@@ -207,61 +273,90 @@ export class Player {
     s.start(at);
     s.stop(at + duration + 0.01);
   }
-  sound(dest, tone, n, at, end, index) {
-    if (tone === "drum") {
-      if (n.p <= 36) this.hit(dest, at, 64, n.v * 0.48, 0.28);
-      else
-        this.hit(
-          dest,
-          at,
-          0,
-          n.v * (n.p <= 40 ? 0.3 : 0.14),
-          n.p === 42 ? 0.055 : 0.22,
-        );
+  sound(dest, part, n, at, end) {
+    if (end <= at) return;
+    const tone = part.tone,
+      sample = getSample(part, n);
+    if (!sample && tone === "drum") {
+      this.hit(
+        dest,
+        at,
+        n.p <= 36 ? 64 : 0,
+        n.v * 0.3,
+        n.p === 42 ? 0.055 : 0.24,
+      );
       return;
     }
     const c = this.ctx,
-      s = c.createBufferSource(),
-      g = c.createGain();
-    let sample = bank[tone].reduce((a, b) =>
-      Math.abs(b.root - n.p) < Math.abs(a.root - n.p) ? b : a,
-    );
-    if (!sample.buffer) {
-      const str = atob(sample.pcm),
-        pcm = new Uint8Array(str.length);
-      for (let i = 0; i < str.length; i++) pcm[i] = str.charCodeAt(i);
-      const values = new Int16Array(pcm.buffer);
-      sample.buffer = c.createBuffer(1, values.length, sample.sr);
-      const channel = sample.buffer.getChannelData(0);
-      for (let i = 0; i < values.length; i++)
-        channel[i] = values[i] * sample.norm;
+      g = c.createGain(),
+      filter = c.createBiquadFilter();
+    let s;
+    if (sample) {
+      s = c.createBufferSource();
+      if (!sample.buffer) {
+        let values = sample.values;
+        if (!values) {
+          const bytes = Uint8Array.from(atob(sample.pcm), (x) =>
+            x.charCodeAt(0),
+          );
+          values = new Int16Array(bytes.buffer);
+        }
+        sample.buffer = c.createBuffer(1, values.length, sample.sr);
+        const output = sample.buffer.getChannelData(0);
+        for (let i = 0; i < values.length; i++)
+          output[i] = values[i] * sample.norm;
+      }
+      s.buffer = sample.buffer;
+      s.loop = tone !== "drum";
+      s.loopStart = sample.a / sample.sr;
+      s.loopEnd = sample.b / sample.sr;
+      s.playbackRate.value = 2 ** ((n.p - sample.root) / 12);
+    } else {
+      s = c.createOscillator();
+      s.type = "triangle";
+      s.frequency.value = 440 * 2 ** ((n.p - 69) / 12);
     }
-    s.buffer = sample.buffer;
-    s.loop = true;
-    s.loopStart = sample.a / sample.sr;
-    s.loopEnd = sample.b / sample.sr;
-    const ratio =
-      2 ** ((n.p - sample.root + (index % 2 ? 0.012 : -0.012)) / 12);
-    s.playbackRate.value = ratio;
-    const plucked = ["piano", "pizz", "guitar"].includes(tone);
-    let level = (plucked ? 0.84 : 0.62) * Math.max(0.025, n.v);
+    filter.type = "lowpass";
+    filter.frequency.value = Math.min(
+      0.46 * c.sampleRate,
+      1500 + 13500 * n.v ** 1.6,
+    );
+    filter.Q.value = 0.45;
+    const drum = tone === "drum",
+      plucked = [
+        "piano",
+        "guitar",
+        "harp",
+        "pizz",
+        "bass",
+        "timpani",
+        "bells",
+        "marimba",
+      ].includes(tone);
+    if (drum) end = Math.max(end, at + Math.min(1.5, s.buffer.duration));
     const duration = end - at;
-    let attack = plucked ? 0.003 : Math.min(0.024, duration * 0.15),
-      release = plucked ? 0.21 : Math.min(0.105, duration * 0.34);
-    let decay = plucked
-      ? Math.exp(-duration * (tone === "piano" ? 0.55 : 2.1))
-      : 0.91;
+    const attack = Math.min(
+      duration * 0.15,
+      drum ? 0.001 : plucked ? 0.004 : tone === "strings" ? 0.042 : 0.019,
+    );
+    const release = drum
+      ? 0.035
+      : plucked
+        ? 0.25
+        : Math.min(0.18, 0.05 + duration * 0.22);
+    const level =
+      (sample ? (plucked ? 0.81 : 0.64) : 0.095) * Math.max(0.01, n.v ** 1.25);
+    const decay = plucked
+      ? Math.exp(-duration * (tone === "piano" ? 0.45 : 1.6))
+      : 0.92;
     g.gain.setValueAtTime(0, at);
     g.gain.linearRampToValueAtTime(level, at + attack);
-    g.gain.exponentialRampToValueAtTime(
-      Math.max(0.00001, level * decay),
-      Math.max(at + attack, end - 0.012),
-    );
-    g.gain.linearRampToValueAtTime(0, end + release);
-    let active = this.running;
-    s.onended = () => active.delete(s);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.00001, level * decay), end);
+    g.gain.setTargetAtTime(0, end, release / 4);
+    const active = this.running;
     active.add(s);
-    s.connect(g).connect(dest);
+    s.onended = () => active.delete(s);
+    s.connect(filter).connect(g).connect(dest);
     s.start(at);
     s.stop(end + release + 0.005);
   }
