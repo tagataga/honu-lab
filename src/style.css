@@ -1683,6 +1683,13 @@ body {
   border-top: 1px solid var(--edge);
   padding: 14px 0 22px;
 }
+.legalLinks {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  max-width: 100%;
+}
 .siteInfo a {
   flex: none;
   padding: 10px 0;

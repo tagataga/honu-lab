@@ -131,9 +131,14 @@ async function build() {
     fs.readFileSync("scene.webp"),
   );
   const html = page(true, packs, media);
-  const privacy = require("./privacy.cjs")(turtle);
-  fs.mkdirSync(site + "/privacy", { recursive: true });
-  fs.writeFileSync(site + "/privacy/index.html", privacy);
+  const renderPage = require("./legal.cjs");
+  const legalPages = ["privacy", "terms"].map((name) => {
+    const content = renderPage(name, turtle);
+    const dir = site + "/" + name;
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(dir + "/index.html", content);
+    return content;
+  });
   const sw = read("sw.js");
   fs.writeFileSync(site + "/index.html", html);
   fs.writeFileSync(
@@ -141,7 +146,7 @@ async function build() {
     sw
       .replace(
         "__SHELL__",
-        hash(html, privacy, sw, read("manifest.webmanifest")),
+        hash(html, ...legalPages, sw, read("manifest.webmanifest")),
       )
       .replace("__MEDIA__", media),
   );

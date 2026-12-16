@@ -8,11 +8,11 @@ const server = http.createServer((req, res) => {
   const path =
     pathname === "/"
       ? "index.html"
-      : pathname === "/privacy/"
-        ? "privacy/index.html"
+      : ["/privacy/", "/terms/"].includes(pathname)
+        ? pathname.slice(1) + "index.html"
         : pathname.slice(1);
   if (
-    !/^((?:privacy|samples)\/)?[\w.-]+$/.test(path) ||
+    !/^((?:privacy|terms|samples)\/)?[\w.-]+$/.test(path) ||
     path.includes("..") ||
     !fs.existsSync("cloud/site/dist/" + path)
   ) {
@@ -104,6 +104,8 @@ const server = http.createServer((req, res) => {
     });
     assert.equal(requests.filter((s) => s.startsWith("samples/")).length, 3);
     assert.equal(await p.evaluate(() => Object.keys(actions).length), 7);
+    const termsURL = new URL("/terms/", p.url()).href;
+    assert.equal(await p.getAttribute("#terms", "href"), "/terms/");
     const policyURL = new URL("/privacy/", p.url()).href;
     assert.equal(await p.locator("#privacy").getAttribute("href"), "/privacy/");
     await p.click("#import");
@@ -148,8 +150,35 @@ const server = http.createServer((req, res) => {
         );
       }
     }
+    for (const [lang, title] of [
+      ["zh", "服务条款"],
+      ["ja", "利用規約"],
+      ["en", "Terms of Service"],
+    ]) {
+      await policy.goto(policyURL + "#" + lang);
+      await policy.click("article:visible footer a[href^='/terms/']");
+      assert.equal(policy.url(), termsURL + "#" + lang);
+      assert.equal(await policy.innerText("article:visible h1"), title);
+      assert.equal(await policy.locator("article:visible section").count(), 7);
+      assert.equal(
+        await policy.getAttribute(
+          "article:visible footer a[href^='/privacy/']",
+          "href",
+        ),
+        "/privacy/#" + lang,
+      );
+      for (const width of [320, 390, 768, 1280]) {
+        await policy.setViewportSize({ width, height: 840 });
+        assert(
+          await policy.evaluate(() => document.body.scrollWidth <= innerWidth),
+          lang + " terms overflow at " + width,
+        );
+      }
+    }
     const staticPage = await b.newPage({ javaScriptEnabled: false });
     assert.equal((await staticPage.goto(policyURL)).status(), 200);
+    assert.equal(await staticPage.locator("article:visible h1").count(), 3);
+    assert.equal((await staticPage.goto(termsURL)).status(), 200);
     assert.equal(await staticPage.locator("article:visible h1").count(), 3);
     await staticPage.close();
     await p.selectOption("#language", "ja");
@@ -165,9 +194,11 @@ const server = http.createServer((req, res) => {
       await policy.innerText("article:visible h1"),
       "Privacy Policy",
     );
+    await policy.goto(termsURL + "#ja");
+    assert.equal(await policy.innerText("article:visible h1"), "利用規約");
     await policy.close();
     console.log(
-      "Public trilingual privacy page, anchors, local language, layout, no-JS and offline checks passed",
+      "Public trilingual privacy and terms pages, anchors, local language, layout, no-JS and offline checks passed",
     );
     await p.reload();
     await loaded();

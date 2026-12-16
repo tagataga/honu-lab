@@ -16,11 +16,11 @@
 
 构建后运行 `npm test` 验证单文件，`npm run test:pages` 重新暂存并在 Chrome 验证按需加载、离线刷新、媒体操作和模拟 Drive 选择。测试无需 Google 账号，真实 OAuth 和手机锁屏请在部署环境验收。
 
-## 隐私政策与 Google 品牌验证
+## 隐私政策、服务条款与 Google 品牌验证
 
-正式站点的首页为 [Honu Lab](https://honu-lab.pages.dev/)，Google Auth Platform 的隐私政策网址填 [https://honu-lab.pages.dev/privacy/](https://honu-lab.pages.dev/privacy/)，保留末尾的斜杠。首页和授权前的说明都链接到这个地址。使用自己的域名部署时，请更新应用信息、数据处理方和联系渠道，并按照 [Google 品牌验证说明](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification) 核实域名所有权。
+正式站点的首页为 [Honu Lab](https://honu-lab.pages.dev/)，Google Auth Platform 的隐私政策网址填 [https://honu-lab.pages.dev/privacy/](https://honu-lab.pages.dev/privacy/)，服务条款网址填 [https://honu-lab.pages.dev/terms/](https://honu-lab.pages.dev/terms/)。两个网址都保留末尾的斜杠。首页链接到这两页，Drive 授权前另有隐私提示。使用自己的域名部署时，请更新应用信息、数据处理方和联系渠道，并按照 [Google 品牌验证说明](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification) 核实域名所有权。
 
-三语正文在 `src/privacy.json`，模板在 `src/privacy.html`。修改政策时同步更新生效日期、应用内说明和 `src/privacy.cjs` 的日期标记。构建会生成 `privacy/index.html` 并更新离线缓存版本。发布时须包含整个 privacy 目录。页面支持 `#zh`、`#ja` 和 `#en` 语言链接。
+三语正文分别在 `src/privacy.json` 和 `src/terms.json`，共用 `src/legal.html` 模板。更新时同步检查相应正文、应用内说明和 `src/legal.cjs` 中的生效日期。发布时包含构建生成的 `privacy/` 和 `terms/` 两个目录。两页都支持 `#zh`、`#ja` 和 `#en` 语言链接及离线阅读。
 
 ## 可选的 Google Drive 文件选择器
 

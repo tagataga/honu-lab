@@ -4,12 +4,13 @@ const dir = "../../../outputs/site/";
 const { packs } = JSON.parse(
   fs.readFileSync("../../../outputs/bank-index.json"),
 );
+const pages = ["privacy", "terms"];
 const html = fs.readFileSync(dir + "index.html", "utf8");
 if (
   !html.includes("Honu Lab") ||
   !html.includes("honu-lab.pages.dev") ||
   !html.includes("manifest.webmanifest") ||
-  !html.includes('href="/privacy/"') ||
+  pages.some((name) => !html.includes('href="/' + name + '/"')) ||
   Buffer.byteLength(html) >= 25 * 1024 * 1024
 )
   throw Error("Invalid build");
@@ -47,14 +48,18 @@ if (
   !files["sw.js"].includes("honu-shell-")
 )
   throw Error("Invalid PWA");
-const policy = fs.readFileSync(dir + "privacy/index.html", "utf8");
-for (const locale of ["en", "zh", "ja"])
-  if (!policy.includes('id="' + locale + '"'))
-    throw Error("Missing privacy policy: " + locale);
-fs.mkdirSync("dist/privacy", { recursive: true });
-fs.writeFileSync("dist/privacy/index.html", policy);
-if (fs.readdirSync("dist/privacy").some((f) => f !== "index.html"))
-  throw Error("Unexpected privacy file");
+for (const name of pages) {
+  const target = "dist/" + name;
+  const body = fs.readFileSync(dir + name + "/index.html", "utf8");
+  for (const lang of ["zh", "ja", "en"]) {
+    if (!body.includes('id="' + lang + '"'))
+      throw Error("Missing " + name + " translation " + lang);
+  }
+  fs.mkdirSync(target, { recursive: true });
+  fs.writeFileSync(target + "/index.html", body);
+  if (fs.readdirSync(target).some((f) => f !== "index.html"))
+    throw Error("Unexpected file in " + target);
+}
 fs.mkdirSync("dist/samples", { recursive: true });
 for (let n = 0; n <= 128; n++) {
   const file = packs[n];
@@ -76,7 +81,11 @@ for (let n = 0; n <= 128; n++) {
 for (const [name, data] of Object.entries(files))
   fs.writeFileSync("dist/" + name, data);
 for (const name of fs.readdirSync("dist"))
-  if (name !== "samples" && name !== "privacy" && !Object.hasOwn(files, name))
+  if (
+    name !== "samples" &&
+    !pages.includes(name) &&
+    !Object.hasOwn(files, name)
+  )
     throw Error("Unexpected file " + name);
 for (const name of fs.readdirSync("dist/samples")) {
   if (!/^\d+-[a-f0-9]{12}\.bin$/.test(name))

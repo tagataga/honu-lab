@@ -13,7 +13,7 @@ self.addEventListener("install", (event) =>
     (async () => {
       const cache = await caches.open(shell);
       await cache.addAll(
-        ["./", "manifest.webmanifest", "privacy/"].map(
+        ["./", "manifest.webmanifest", "privacy/", "terms/"].map(
           (path) => new Request(new URL(path, home), { cache: "reload" }),
         ),
       );
@@ -64,9 +64,10 @@ self.addEventListener("fetch", (event) => {
     req.headers.has("range")
   )
     return;
-  const path = req.url.slice(home.length).split("?")[0];
-  if (path === "privacy/" || path === "privacy/index.html") {
-    event.respondWith(respond(req, home + "privacy/", false));
+  const path = req.url.slice(home.length).split(/[?#]/, 1)[0];
+  const page = path.replace(/index\.html$/, "");
+  if (page === "privacy/" || page === "terms/") {
+    event.respondWith(respond(req, home + page, false));
   } else if (
     path === "" ||
     path === "index.html" ||

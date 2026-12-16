@@ -1514,5 +1514,9 @@
   "Honu Lab 读取你选中的乐谱用于预览和排练，在此浏览器保存副本和文件 ID，并记住上次的文件夹。仅在另行确认云端识谱时才会上传整份乐谱。": {
     "ja": "Honu Lab は選んだ楽譜をプレビューと練習のために読み込み、コピーとファイル ID、前回のフォルダ情報をこのブラウザに保存します。別途クラウド認識を実行した場合にのみ楽譜全体を送信します。",
     "en": "Honu Lab reads the score you select for preview and practice. This browser saves a copy and file ID and remembers the last folder. The whole score is uploaded only if you separately confirm cloud recognition."
+  },
+  "服务条款": {
+    "ja": "利用規約",
+    "en": "Terms of Service"
   }
 }

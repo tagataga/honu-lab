@@ -1,0 +1,128 @@
+{
+  "en": {
+    "title": "Terms of Service",
+    "updated": "Effective December 16, 2026",
+    "contents": "On this page",
+    "top": "Back to top",
+    "back": "Back to rehearsal",
+    "intro": "These terms cover the Honu Lab website and its installed web app, maintained by tagataga. Please read them before you use the service. If you do not agree, please do not use Honu Lab.",
+    "sections": [
+      [
+        "Using Honu Lab",
+        "Use <a href=\"/\">Honu Lab</a> to play individual parts, adjust the mix, repeat passages and follow the score. You can open local files without a Google account. Google Drive import and cloud score recognition are optional."
+      ],
+      [
+        "Your scores and permissions",
+        "You retain the rights you hold in your files. Honu Lab claims no ownership of them. Only open, copy or submit material you have permission or a legal right to use in that way. Before uploading a score, check that your rights cover sending the entire file for processing.",
+        "You authorize Honu Lab to process your files only as needed for the features you choose. Converting or downloading a score does not grant any additional rights to publish, distribute or perform the music. Third-party components and samples remain subject to their respective licenses."
+      ],
+      [
+        "Google Drive and local copies",
+        "When you connect Google Drive, follow the applicable <a data-link=\"googleTerms\">Google Terms of Service</a> and <a data-link=\"apiTerms\">Google APIs Terms of Service</a>. Honu Lab reads files you select and does not change the originals. You can revoke access in your <a data-link=\"revoke\">Google Account</a>.",
+        "This browser keeps up to 25 recently opened files, including copies from Drive. Revoking access does not delete these copies. Keep your own backups and clear your history on shared devices. The <a href=\"/privacy/#en\">Privacy Policy</a> explains storage, sharing and deletion."
+      ],
+      [
+        "Score recognition and accuracy",
+        "For cloud recognition, use an access code you are authorized to use. Selecting <strong>Upload and scan</strong> sends the entire PDF or image through Cloudflare to Audiveris on Oracle Cloud, even if you specify a page range. You can also run recognition on your own computer.",
+        "Recognition, notation and playback can miss notes, rhythms, repeats or other markings. Check the result against the original before relying on it in rehearsal or performance."
+      ],
+      [
+        "Responsible use",
+        "Follow applicable laws and respect other people’s rights and privacy. Do not bypass access controls or usage limits, try to access other users’ files, submit malicious files or disrupt the service. We may restrict access to address abuse or protect the service."
+      ],
+      [
+        "Availability and your rights",
+        "Browser storage can be cleared and network services can be interrupted. We cannot promise continuous access, permanent storage or error-free results. These terms do not limit any rights or remedies that applicable law does not allow us to exclude."
+      ],
+      [
+        "Updates and contact",
+        "We will publish changes here and update the effective date. You can stop using Honu Lab at any time.",
+        "For questions or rights concerns, contact tagataga through <a data-link=\"issues\">Honu Lab on GitHub Issues</a>. Issues are public. Please leave out private information, scores, file links and access codes."
+      ]
+    ]
+  },
+  "zh": {
+    "title": "服务条款",
+    "updated": "生效日期 2026 年 12 月 16 日",
+    "contents": "本页目录",
+    "top": "回到顶部",
+    "back": "返回排练室",
+    "intro": "本条款适用于由 tagataga 维护的 Honu Lab 网站及安装到设备上的网页应用。请在使用前阅读本条款。如果你不同意，请勿使用 Honu Lab。",
+    "sections": [
+      [
+        "使用 Honu Lab",
+        "你可以用 <a href=\"/\">Honu Lab</a> 分声部播放、调节混音、循环练习并跟随乐谱排练。打开本机文件无需 Google 账号。从 Google Drive 导入和云端识谱均由你自行选择。"
+      ],
+      [
+        "乐谱与使用权限",
+        "你对文件享有的权利仍归你所有，Honu Lab 不主张拥有这些文件。请确保你有权以相应方式打开、复制或提交材料。上传乐谱前，请确认你有权将整份文件发送给服务进行处理。",
+        "你允许 Honu Lab 仅在提供你所选功能所需的范围内处理文件。转换或下载乐谱不会额外授予你出版、分发或公开演奏作品的权利。第三方组件和音色采样仍适用各自的许可条款。"
+      ],
+      [
+        "Google Drive 与本机副本",
+        "连接 Google Drive 时，请遵守适用的 <a data-link=\"googleTerms\">Google 服务条款</a>和 <a data-link=\"apiTerms\">Google API 服务条款</a>。Honu Lab 读取你选择的文件，不修改云盘原件。你可以在 <a data-link=\"revoke\">Google 账号</a>中撤销授权。",
+        "此浏览器会保存最近打开的最多 25 份文件，包括从 Drive 导入的副本。撤销授权不会删除这些副本。请自行备份重要文件，在共用设备上使用后清空历史。有关数据存储、共享和删除的说明，请参阅<a href=\"/privacy/#zh\">隐私政策</a>。"
+      ],
+      [
+        "识谱与准确性",
+        "使用云端识谱时，请使用你有权使用的访问码。点击<strong>「上传并识谱」</strong>后，即使指定了页码，整份 PDF 或图片仍会经 Cloudflare 发送至 Oracle Cloud 上的 Audiveris。你也可以选择在自己的电脑上识谱。",
+        "识谱、记谱和播放结果可能有误或遗漏，包括音高、节奏、反复记号等。排练或演出前，请对照原谱核实。"
+      ],
+      [
+        "合理使用",
+        "请遵守适用法律，尊重他人的权利和隐私。请勿绕过访问控制或使用限额、尝试读取他人的文件、提交恶意文件或干扰服务运行。为处理滥用行为或保护服务，我们可能会限制访问。"
+      ],
+      [
+        "服务可用性与用户权益",
+        "浏览器存储可能被清除，网络服务也可能中断。我们无法保证服务始终可用、文件永久保存或处理结果完全准确。本条款不限制适用法律规定不得排除的权利或救济。"
+      ],
+      [
+        "条款更新与联系",
+        "条款变更时，我们会在本页公布新内容并更新生效日期。你可以随时停止使用 Honu Lab。",
+        "如有疑问或涉及权利的问题，请通过 <a data-link=\"issues\">Honu Lab 的 GitHub Issues</a> 联系 tagataga。该渠道公开可见，请勿发布私人资料、乐谱、文件链接或访问码。"
+      ]
+    ]
+  },
+  "ja": {
+    "title": "利用規約",
+    "updated": "施行日　2026年12月16日",
+    "contents": "目次",
+    "top": "ページの先頭へ",
+    "back": "練習画面に戻る",
+    "intro": "この利用規約は、tagataga が運営する Honu Lab のウェブサイトと、端末にインストールしたウェブアプリに適用されます。ご利用前にお読みください。規約に同意いただけない場合は、利用をお控えください。",
+    "sections": [
+      [
+        "Honu Lab の利用",
+        "<a href=\"/\">Honu Lab</a> では楽譜を見ながら、パート別の再生、音量調整、繰り返し練習ができます。端末のファイルを開くのに Google アカウントは不要です。Google ドライブからの読み込みとクラウドでの楽譜認識は任意です。"
+      ],
+      [
+        "楽譜の権利と利用許諾",
+        "ファイルについて利用者が保有する権利は、そのまま利用者に帰属します。Honu Lab がファイルの所有権を主張することはありません。閲覧、複製、送信は、それぞれ許可を得ているか、法律上認められている範囲で行ってください。アップロードの前に、処理のためにファイル全体を送信する権限があることをご確認ください。",
+        "利用者は、選択した機能の提供に必要な範囲でのみ、Honu Lab にファイルの処理を許可します。楽譜を変換またはダウンロードしても、出版、配布、公の場での演奏に関する新たな権利は付与されません。第三者のソフトウェアや音色サンプルにはそれぞれのライセンスが適用されます。"
+      ],
+      [
+        "Google ドライブと端末のコピー",
+        "Google ドライブとの連携時は、適用される <a data-link=\"googleTerms\">Google 利用規約</a>と <a data-link=\"apiTerms\">Google API 利用規約</a>をお守りください。Honu Lab は選択されたファイルを読み込み、ドライブの原本は変更しません。連携は <a data-link=\"revoke\">Google アカウント</a>で解除できます。",
+        "このブラウザには、ドライブからのコピーを含め、最近開いたファイルが最大 25 件保存されます。連携を解除してもコピーは残ります。大切なファイルはご自身でバックアップし、共用端末では使用後に履歴を消去してください。データの保存、共有、削除については<a href=\"/privacy/#ja\">プライバシーポリシー</a>をご覧ください。"
+      ],
+      [
+        "楽譜認識と精度",
+        "クラウド認識には利用を許可されたアクセスコードを使ってください。<strong>「アップロードして認識」</strong>を押すと、ページを指定していても PDF または画像全体が Cloudflare を経由して Oracle Cloud 上の Audiveris に送信されます。ご自身のパソコンで認識することもできます。",
+        "認識結果、楽譜表示、再生には、音程、リズム、反復記号などの誤りや抜けが生じる場合があります。練習や本番で使う前に原譜と照合してください。"
+      ],
+      [
+        "利用上のルール",
+        "適用される法令を守り、他者の権利とプライバシーを尊重してください。アクセス制限や利用上限の回避、他の利用者のファイルへの不正アクセスの試み、有害なファイルの送信、サービスの妨害を禁じます。不正利用への対応やサービス保護のために、アクセスを制限する場合があります。"
+      ],
+      [
+        "サービスの提供と利用者の権利",
+        "ブラウザの保存データが消去されたり、ネットワークサービスが中断したりする場合があります。常時利用できること、ファイルの永続的な保存、処理結果の完全な正確性は保証できません。適用法令上、排除できない利用者の権利や救済手段が本規約によって制限されることはありません。"
+      ],
+      [
+        "規約の変更とお問い合わせ",
+        "規約を変更する場合は、このページに変更内容を掲載し、施行日を更新します。利用者はいつでも Honu Lab の利用を終了できます。",
+        "ご質問や権利に関するご相談は、<a data-link=\"issues\">Honu Lab の GitHub Issues</a> から tagataga にお寄せください。投稿は一般に公開されます。個人情報、楽譜、ファイルのリンク、アクセスコードは載せないでください。"
+      ]
+    ]
+  }
+}
