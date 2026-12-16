@@ -71,6 +71,12 @@ const midi = writeMidi({
       console.log(e.stack);
     });
     await p.addInitScript(() => {
+      const start = AudioBufferSourceNode.prototype.start;
+      window.starts = 0;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        window.starts++;
+        return start.apply(this, args);
+      };
       const connect = AudioNode.prototype.connect;
       AudioNode.prototype.connect = function (dest, ...args) {
         if (dest instanceof AudioDestinationNode) {
@@ -103,6 +109,31 @@ const midi = writeMidi({
       await wait(175);
     };
     assert.equal(await txt("#parts"), "4 个声部");
+    await click("#tempo");
+    assert.equal(await txt("#initialBpm"), "76");
+    const enterBpm = async (value) => {
+      await p.fill("#bpm", value);
+      await p.press("#bpm", "Enter");
+    };
+    for (const value of ["", "19", "301", "60.5"]) {
+      await enterBpm(value);
+      assert.equal(await p.inputValue("#bpm"), "76");
+      assert.equal(await txt("#rate"), "1.0×");
+    }
+    await enterBpm("20");
+    assert(await p.isDisabled("#bpmDown"));
+    await enterBpm("300");
+    assert(await p.isDisabled("#bpmUp"));
+    await enterBpm("64");
+    assert.equal(await txt("#tempo"), "64 BPM");
+    assert.equal(await txt("#rate"), "0.842×");
+    await click("#bpmDown");
+    assert.equal(await p.inputValue("#bpm"), "63");
+    await click("#bpmUp");
+    assert.equal(await p.inputValue("#bpm"), "64");
+    await click("#originalSpeed");
+    assert.equal(await txt("#tempo"), "76 BPM");
+    await click("#tempo");
     await click("#play");
     await p.waitForFunction(
       () => Number(document.querySelector("#seek").value) > 3,
@@ -140,6 +171,7 @@ const midi = writeMidi({
     await click('[data-rate="2"]');
     await wait(100);
     assert.equal(await txt("#tempo"), "152 BPM");
+    assert.equal(await p.inputValue("#bpm"), "152");
     await click("#met");
     await click("#next");
     await wait(100);
@@ -176,9 +208,25 @@ const midi = writeMidi({
       await click("#next");
       await wait(70);
       assert.equal(await txt("#tempo"), "60 BPM");
+      await click("#speed");
+      assert.equal(await txt("#initialBpm"), "120");
+      assert.equal(await p.inputValue("#bpm"), "60");
+      await enterBpm("45");
+      assert.equal(await txt("#rate"), "0.75×");
+      await click("#back");
+      await p.waitForFunction(
+        () => document.querySelector("#bpm").value === "90",
+      );
+      assert.equal(await txt("#tempo"), "90 BPM");
+      assert.equal(await txt("#initialBpm"), "120");
       await click("#play");
       await wait(450);
       assert((await audio()) > 0.001);
+      await p.waitForFunction(
+        () => document.querySelector("#tempo").textContent === "45 BPM",
+      );
+      assert.equal(await p.inputValue("#bpm"), "45");
+      assert.equal(await txt("#initialBpm"), "120");
       console.log(name, "passed");
     }
     await upload("demo.mid", midi);
@@ -190,6 +238,17 @@ const midi = writeMidi({
     await click("#rollBtn");
     await click("#play");
     await wait(350);
+    assert((await audio()) > 0.001);
+    // Both MIDI notes span the entire piece. A rate change must not attack them again.
+    const starts = await p.evaluate(() => window.starts);
+    const position = Number(await p.inputValue("#seek"));
+    await click("#tempo");
+    await enterBpm("80");
+    assert.equal(await txt("#tempo"), "80 BPM");
+    await wait(150);
+    assert(Number(await p.inputValue("#seek")) > position);
+    assert.equal(await p.getAttribute("#play", "aria-label"), "暂停");
+    assert.equal(await p.evaluate(() => window.starts), starts);
     assert((await audio()) > 0.001);
     await upload("bad.xml", "broken");
     assert(await p.isVisible("#modal"));

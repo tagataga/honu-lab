@@ -79,6 +79,30 @@
     "ja": "再生速度",
     "en": "Playback speed"
   },
+  "初始 BPM": {
+    "ja": "開始時の BPM",
+    "en": "Initial BPM"
+  },
+  "当前 BPM": {
+    "ja": "現在の BPM",
+    "en": "Current BPM"
+  },
+  "恢复原速": {
+    "ja": "原速に戻す",
+    "en": "Original speed"
+  },
+  "降低 1 BPM": {
+    "ja": "1 BPM 下げる",
+    "en": "Decrease by 1 BPM"
+  },
+  "提高 1 BPM": {
+    "ja": "1 BPM 上げる",
+    "en": "Increase by 1 BPM"
+  },
+  "请输入 20 至 300 之间的整数。": {
+    "ja": "20～300 の整数を入力してください。",
+    "en": "Enter a whole number from 20 to 300."
+  },
   "设置小节循环": {
     "ja": "リピート範囲を設定",
     "en": "Set loop range"

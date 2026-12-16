@@ -31,7 +31,9 @@
 <section class="hero">
 <div class="title"><h1 id="title"></h1><span id="source"></span></div>
 <div id="author"></div>
-<div class="meta"><span><i data-i="Music2" data-size="16"></i><b id="tempo"></b></span><span><i data-i="Metronome" data-size="17"></i><b id="meter"></b></span><span><i data-i="Layers" data-size="16"></i><b id="parts"></b></span><span><i data-i="AudioLines" data-size="16"></i><b id="bars"></b></span></div>
+<div class="meta">
+<div class="anchor"><button id="tempoButton" title="播放速度" aria-controls="speeds" aria-expanded="false"><i data-i="Music2" data-size="16"></i><b id="tempo"></b><small id="tempoRef" hidden></small></button></div>
+<span><i data-i="Metronome" data-size="17"></i><b id="meter"></b></span><span><i data-i="Layers" data-size="16"></i><b id="parts"></b></span><span><i data-i="AudioLines" data-size="16"></i><b id="bars"></b></span></div>
 <div id="modes" role="group" aria-label="谱面显示"><button id="rollBtn" aria-pressed="true"><i data-i="AudioLines" data-size="16"></i>音符图</button><button id="staffBtn" aria-pressed="false"><i data-i="Music2" data-size="16"></i>五线谱</button></div>
 </section>
 <section id="paper" hidden>
@@ -59,7 +61,17 @@
 <section id="player" class="card">
 <div id="progress"><time id="current">00:00</time><div class="seekline"><div id="loopZone" hidden></div><input id="seek" type="range" aria-label="播放进度" min="0" max="10000" value="0"></div><time id="total"></time></div>
 <div class="transport">
-<div class="tools"><div class="anchor"><button id="speed" class="quiet" title="播放速度" aria-label="播放速度" aria-expanded="false"><i data-i="Gauge"></i><b id="rate">1.0×</b><i data-i="ChevronDown" data-size="14"></i></button><div class="popup up" id="speeds" hidden></div></div><span class="measure"><span id="barNum"></span></span></div>
+<div class="tools"><div class="anchor"><button id="speed" class="quiet" title="播放速度" aria-label="播放速度" aria-controls="speeds" aria-expanded="false"><i data-i="Gauge"></i><b id="rate">1.0×</b><i data-i="ChevronDown" data-size="14"></i></button>
+<div class="popup" id="speeds" hidden>
+<div class="tempoRow"><div>初始 BPM <b id="initialBpm"></b></div><button id="originalSpeed"><i data-i="RotateCcw" data-size="14"></i>恢复原速</button></div>
+<div class="tempoRow"><label for="bpm">当前 BPM</label><small>20–300</small></div>
+<div class="bpmSteps">
+<button id="bpmDown" aria-label="降低 1 BPM">−</button>
+<input id="bpm" type="number" inputmode="numeric" min="20" max="300" step="1" required>
+<button id="bpmUp" aria-label="提高 1 BPM">+</button>
+</div>
+<div id="presets"></div>
+</div></div><span class="measure"><span id="barNum"></span></span></div>
 <div class="controls">
 <button id="loop" title="设置小节循环" aria-label="设置小节循环" aria-pressed="false"><i data-i="Repeat2" data-size="21"></i></button>
 <button id="back" aria-label="上一小节" title="上一小节（←）"><i data-i="SkipBack" data-size="21"></i></button>

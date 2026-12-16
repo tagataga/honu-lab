@@ -68,7 +68,8 @@ export function restore(player, settings, tones) {
       solo,
     });
   });
-  player.rate = settings.rate;
+  player.rate =
+    Number.isFinite(settings.rate) && settings.rate > 0 ? settings.rate : 1;
   player.loop = settings.loop;
   player.pos = player.loop?.a || 0;
 }
@@ -89,6 +90,7 @@ export function save(player) {
     const check = recent.getKey(id);
     check.onsuccess = () => {
       if (check.result) states.put(state, id);
+      states.transaction.commit?.();
     };
   });
 }

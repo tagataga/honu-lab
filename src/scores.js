@@ -301,6 +301,7 @@ function prepare({
     id,
     parts,
     tempos,
+    initialBpm: tempos[locate(tempos, 0, "q")].bpm,
     clicks,
     seconds,
     beats,

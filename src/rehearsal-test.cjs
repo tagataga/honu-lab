@@ -23,6 +23,7 @@ const { orchestra } = require("./midi-test.cjs");
       mimeType: "audio/midi",
     });
     await p.waitForSelector(".sectionBar");
+    assert.equal(await p.innerText("#tempo"), "100 BPM");
     assert.equal(await p.inputValue("#density"), "compact");
     assert.equal(await p.locator(".sectionBar").count(), 6);
     await click(".foldGroup");
@@ -57,15 +58,46 @@ const { orchestra } = require("./midi-test.cjs");
     await click("#loop");
     await click("#apply");
     await click("#play");
-    await p.reload();
-    await click("#library");
-    await click("#examples .recent div:nth-of-type(2) button");
-    await p.waitForSelector(".sectionBar");
+    const reopen = async (expectedRate) => {
+      // A read on the same store waits for pending writes before unloading the page.
+      const saved = await p.evaluate(
+        () => new Promise((resolve, reject) => {
+          const open = indexedDB.open("honu-lab");
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            const read = db
+              .transaction("settings")
+              .objectStore("settings")
+              .getAll();
+            read.onerror = () => reject(read.error);
+            read.onsuccess = () => resolve(read.result.map((s) => s.rate));
+            db.close();
+          };
+        }),
+      );
+      assert.deepEqual(saved, [expectedRate]);
+      await p.reload();
+      await click("#library");
+      await click("#examples .recent div:nth-of-type(2) button");
+      await p.waitForSelector(".sectionBar");
+    };
+    await reopen(0.75);
     assert.equal(await p.locator(".track .solo[aria-pressed=true]").count(), 2);
     assert.equal(await p.innerText("#rate"), "0.75×");
     assert.equal(await p.locator(".instrument[data-tone=horn]").count(), 2);
     assert.equal(await p.getAttribute("#loop", "aria-pressed"), "true");
+    await click("#tempo");
+    assert.equal(await p.inputValue("#bpm"), "75");
+    await p.fill("#bpm", "83");
+    await p.press("#bpm", "Enter");
+    await reopen(0.83);
+    assert.equal(await p.innerText("#tempo"), "83 BPM");
+    assert.equal(await p.innerText("#rate"), "0.83×");
+    assert.equal(await p.getAttribute("#loop", "aria-pressed"), "true");
     await click("#reset");
+    await reopen(1);
+    assert.equal(await p.innerText("#tempo"), "100 BPM");
     assert.equal(await p.innerText("#rate"), "1.0×");
     await click("#import");
     await click("#content .recent [aria-label^=Delete]");

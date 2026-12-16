@@ -206,8 +206,11 @@
   .scoring .hero {
     height: 68px;
   }
-  .scoring .meta {
+  .scoring .meta > span {
     display: none;
+  }
+  .scoring .meta {
+    margin-top: 4px;
   }
   .scoring .title,
   .reading .title {

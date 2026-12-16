@@ -38,8 +38,21 @@ module.exports = { orchestra };
 if (require.main === module)
   (async () => {
     const { readScore } = await import("./scores.js");
-    const parts = async (buf) =>
-      (await readScore(new File([buf], "test.mid"))).parts;
+    const score = (buf) => readScore(new File([buf], "test.mid"));
+    const parts = async (buf) => (await score(buf)).parts;
+    const tempo = (microsecondsPerBeat) =>
+      event("setTempo", { microsecondsPerBeat });
+    assert.equal((await score(orchestra)).initialBpm, 100);
+    const late = await score(
+      midi([[...play(0, 0), tempo(500000), ...play(0, 0)]]),
+    );
+    assert.equal(late.initialBpm, 100);
+    assert.equal(late.seconds(2), 1.1);
+    const marked = await score(
+      midi([[tempo(500000), tempo(750000), ...play(0, 0)]]),
+    );
+    assert.equal(marked.initialBpm, 80);
+    assert.equal(marked.seconds(1), 0.75);
     const mixed = await parts(
       midi([
         [

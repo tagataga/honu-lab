@@ -70,6 +70,18 @@ const labels = { "zh-CN": "D 大调卡农", ja: "カノン ニ長調", en: "Cano
     assert.equal(await saved(), null);
     for (const code of ["en", "ja", "zh"]) {
       await change(code);
+      await p.setViewportSize({ width: 320, height: 670 });
+      await p.click("#tempo");
+      assert.equal(
+        await p.innerText('label[for="bpm"]'),
+        { en: "Current BPM", ja: "現在の BPM", zh: "当前 BPM" }[code],
+      );
+      const panel = await p.locator("#speeds").boundingBox();
+      assert(panel.x >= 0 && panel.x + panel.width <= 320);
+      await p.click("#bpmUp");
+      assert.equal(await p.innerText("#tempo"), "77 BPM");
+      await p.click("#originalSpeed");
+      await p.click("#tempo");
       for (const width of [320, 375, 390, 768, 920, 1280]) {
         await p.setViewportSize({ width, height: 820 });
         const overflow = await p.evaluate(() =>

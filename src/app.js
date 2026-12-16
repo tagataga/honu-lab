@@ -150,6 +150,7 @@ function closeMenus() {
   for (let [menu, btn] of [
     ["examples", "library"],
     ["speeds", "speed"],
+    ["speeds", "tempoButton"],
   ]) {
     $(menu).hidden = true;
     $(btn).setAttribute("aria-expanded", "false");
@@ -214,7 +215,6 @@ function load(data, record) {
   $("grouped").checked = score.parts.length >= 8;
   $("filter").value = "all";
   $("search").value = "";
-  show("rate", player.rate === 1 ? "1.0×" : player.rate + "×");
   prepareSounds(score.parts);
   renderScore();
 }
@@ -233,6 +233,9 @@ function renderScore() {
   );
   show("parts", tr("{n} 个声部", { n: score.parts.length }));
   show("bars", tr("{n} 小节", { n: score.bars.length }));
+  show("initialBpm", Math.round(score.initialBpm));
+  show("tempoRef", tr("初始 BPM") + " " + Math.round(score.initialBpm));
+  syncRate();
   show("total", clock(score.duration, true));
 
   $("tracks").replaceChildren();
@@ -427,7 +430,7 @@ $("reset").onclick = () => {
     player.reset();
   });
   prepareSounds(score.parts);
-  show("rate", "1.0×");
+  syncRate();
   sync();
   tell("已重置混音、速度和循环");
 };
@@ -563,11 +566,7 @@ function draw() {
     "barNum",
     tr("第 {n} / {total} 小节", { n: barIdx + 1, total: score.bars.length }),
   );
-  show(
-    "tempo",
-    Math.round(score.tempos[locate(score.tempos, t, "t")].bpm * player.rate) +
-      " BPM",
-  );
+  syncTempo(t);
   show("meter", tr("{meter} 拍", { meter: bar.num + "/" + bar.den }));
   const loop = player.loop;
   pressed($("loop"), !!loop);
@@ -642,30 +641,85 @@ $("speaker").onclick = () => {
   if (player.master) level = player.master;
   volume(player.master ? 0 : level);
 };
-$("speed").onclick = () => {
-  $("speeds").innerHTML = [0.5, 0.65, 0.75, 0.85, 0.9, 1, 1.1, 1.25, 1.5, 2]
-    .map(
-      (r) =>
-        '<button data-rate="' +
-        r +
-        '" class="' +
-        (r === player.rate ? "selected" : "") +
-        '">' +
-        (r === 1 ? "1.0" : r) +
-        "×" +
-        (r === player.rate ? ico("Check", 16) : "") +
-        "</button>",
-    )
-    .join("");
-  for (let btn of $("speeds").children)
-    btn.onclick = () => {
-      player.restart(() => (player.rate = +btn.dataset.rate));
-      show("rate", btn.textContent);
-      persist();
-      lastTime = -1;
+const bpm = $("bpm");
+let editingBpm = false;
+function baseBpm(t) {
+  return score.tempos[locate(score.tempos, t, "t")].bpm;
+}
+function syncTempo(t) {
+  const base = baseBpm(t);
+  const current = Math.round(base * player.rate);
+  show("tempo", current + " BPM");
+  $("tempoRef").toggleAttribute(
+    "hidden",
+    player.rate === 1 && base === score.initialBpm,
+  );
+  if (!editingBpm && bpm.valueAsNumber !== current) bpm.value = current;
+  $("bpmDown").toggleAttribute("disabled", current <= +bpm.min);
+  $("bpmUp").toggleAttribute("disabled", current >= +bpm.max);
+}
+function rateLabel(rate) {
+  return (rate === 1 ? "1.0" : +rate.toFixed(3)) + "×";
+}
+function syncRate() {
+  editingBpm = false;
+  show("rate", rateLabel(player.rate));
+  for (const btn of $("presets").children) {
+    const selected = +btn.dataset.rate === player.rate;
+    btn.classList.toggle("selected", selected);
+    pressed(btn, selected);
+  }
+  syncTempo(player.time);
+}
+function setRate(rate) {
+  player.setRate(rate);
+  persist();
+  syncRate();
+}
+for (const rate of [0.5, 0.65, 0.75, 0.85, 0.9, 1, 1.1, 1.25, 1.5, 2]) {
+  const btn = document.createElement("button");
+  btn.dataset.rate = rate;
+  btn.textContent = rateLabel(rate);
+  btn.onclick = () => {
+    setRate(rate);
+    closeMenus();
+  };
+  $("presets").append(btn);
+}
+for (const id of ["speed", "tempoButton"]) {
+  $(id).onclick = () => {
+    const panel = $("speeds");
+    if (panel.parentElement !== $(id).parentElement) {
       closeMenus();
-    };
-  pop("speed", "speeds");
+      $(id).after(panel);
+    }
+    pop(id, "speeds");
+    if (!panel.hidden) panel.scrollIntoView({ block: "nearest" });
+  };
+}
+$("originalSpeed").onclick = () => setRate(1);
+function stepBpm(delta) {
+  const base = baseBpm(player.time);
+  const target = Math.round(base * player.rate) + delta;
+  setRate(Math.min(+bpm.max, Math.max(+bpm.min, target)) / base);
+}
+$("bpmDown").onclick = () => stepBpm(-1);
+$("bpmUp").onclick = () => stepBpm(1);
+bpm.oninput = () => (editingBpm = true);
+bpm.onblur = () => {
+  if (!editingBpm) return;
+  if (bpm.validity.valid) setRate(bpm.valueAsNumber / baseBpm(player.time));
+  else {
+    tell("请输入 20 至 300 之间的整数。");
+    syncRate();
+  }
+};
+bpm.onkeydown = (e) => {
+  if (e.key === "Enter") bpm.blur();
+  if (e.key === "Escape") {
+    syncRate();
+    bpm.blur();
+  }
 };
 $("loop").onclick = () => {
   let l = player.loop,
@@ -749,7 +803,8 @@ $("library").onclick = () => {
 };
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeMenus();
-  if (e.target.matches("select,input[type=search]")) return;
+  if (e.target.matches("select,input[type=search],#bpm")) return;
+  if (e.code === "Space" && e.target.closest("#speeds")) return;
   if ($("modal").open || e.altKey || e.metaKey || e.ctrlKey) return;
   if (e.code === "Space") {
     e.preventDefault();

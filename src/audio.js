@@ -89,9 +89,10 @@ export class Player {
     for (let i = 0; i < arr.length; i++) arr[i] = Math.random() * 2 - 1;
   }
   get time() {
-    if (!this.playing) return this.pos;
-    const t =
-      this.pos + Math.max(0, this.ctx.currentTime - this.anchor) * this.rate;
+    return this.playing ? this.timeAt(this.ctx.currentTime) : this.pos;
+  }
+  timeAt(now) {
+    const t = this.pos + Math.max(0, now - this.anchor) * this.rate;
     if (!this.loop || t < this.loop.b) return t;
     return this.loop.a + ((t - this.loop.b) % (this.loop.b - this.loop.a));
   }
@@ -106,7 +107,7 @@ export class Player {
     if (this.pos >= this.stop - 0.001 || this.pos < (this.loop?.a ?? 0))
       this.pos = this.loop?.a ?? 0;
     const c = this.ctx;
-    this.running = new Set();
+    this.running = new Map();
     this.bus = c.createGain();
     this.bus.connect(this.out);
     this.bus.connect(this.room);
@@ -143,7 +144,7 @@ export class Player {
     this.state?.();
     let old = this.bus;
     old.gain.setTargetAtTime(0, this.ctx.currentTime, 0.004);
-    for (const source of this.running)
+    for (const source of this.running.keys())
       source.stop(this.ctx.currentTime + 0.032);
     setTimeout(() => old.disconnect(), 42);
   }
@@ -163,6 +164,39 @@ export class Player {
     this.pause();
     fn();
     if (resume) this.play();
+  }
+  setRate(rate) {
+    if (!Number.isFinite(rate) || rate <= 0 || rate === this.rate) return;
+    if (!this.playing || this.ctx.currentTime < this.anchor) {
+      this.restart(() => (this.rate = rate));
+      this.position?.(true);
+      return;
+    }
+    // Keep sounding notes alive. Only future notes and clicks need requeuing.
+    const now = this.ctx.currentTime;
+    const pos = this.timeAt(now);
+    for (const [source, voice] of this.running) {
+      if (voice.at > now) {
+        source.stop(now);
+        this.running.delete(source);
+      } else voice.retime?.(now, this.rate / rate);
+    }
+    this.rate = rate;
+    this.pos = this.cursorStart = pos;
+    this.anchor = this.cursorTime = now;
+    const next = (events) => {
+      const i = locate(events, pos, "t");
+      return events[i]?.t <= pos ? i + 1 : i;
+    };
+    this.channels.forEach((ch, i) => {
+      const part = this.score.parts[i];
+      ch.expression.gain.cancelScheduledValues(now);
+      resetControls(ch, part, pos);
+      ch.index = next(part.notes);
+    });
+    this.tickIndex = next(this.score.clicks);
+    this.schedule();
+    this.position?.(true);
   }
   mix() {
     let solo = this.score.parts.some((p) => p.solo);
@@ -261,6 +295,11 @@ export class Player {
         );
     }
   }
+  track(source, at, retime) {
+    const active = this.running;
+    active.set(source, { at, retime });
+    source.onended = () => active.delete(source);
+  }
   hit(dest, at, freq, volume, duration) {
     let c = this.ctx,
       s = freq ? c.createOscillator() : c.createBufferSource(),
@@ -270,6 +309,7 @@ export class Player {
     g.gain.setValueAtTime(volume, at);
     g.gain.exponentialRampToValueAtTime(0.0001, at + duration);
     s.connect(g).connect(dest);
+    this.track(s, at);
     s.start(at);
     s.stop(at + duration + 0.01);
   }
@@ -346,18 +386,24 @@ export class Player {
         : Math.min(0.18, 0.05 + duration * 0.22);
     const level =
       (sample ? (plucked ? 0.81 : 0.64) : 0.095) * Math.max(0.01, n.v ** 1.25);
-    const decay = plucked
-      ? Math.exp(-duration * (tone === "piano" ? 0.45 : 1.6))
-      : 0.92;
     g.gain.setValueAtTime(0, at);
     g.gain.linearRampToValueAtTime(level, at + attack);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.00001, level * decay), end);
-    g.gain.setTargetAtTime(0, end, release / 4);
-    const active = this.running;
-    active.add(s);
-    s.onended = () => active.delete(s);
+    const finish = () => {
+      const decay = plucked
+        ? Math.exp(-(end - at) * (tone === "piano" ? 0.45 : 1.6))
+        : 0.92;
+      g.gain.exponentialRampToValueAtTime(Math.max(0.00001, level * decay), end);
+      g.gain.setTargetAtTime(0, end, release / 4);
+      s.stop(end + release + 0.005);
+    };
+    this.track(s, at, (now, scale) => {
+      if (drum || end <= now) return;
+      g.gain.cancelScheduledValues(end);
+      end = Math.max(at + attack, now + (end - now) * scale);
+      finish();
+    });
     s.connect(filter).connect(g).connect(dest);
     s.start(at);
-    s.stop(end + release + 0.005);
+    finish();
   }
 }
