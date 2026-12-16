@@ -132,6 +132,7 @@ const code = require("esbuild").buildSync({
       };
       show();
     });
+    assert.equal(await p.getAttribute(".driveNotice a", "href"), "/privacy/");
     await p.click("#drive");
     await p.click("#drive");
     await p.waitForFunction(() => window.opened || window.failure);

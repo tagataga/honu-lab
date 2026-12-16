@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#101115" />
+    <meta
+      name="description"
+      content="How Honu Lab handles Google Drive files, local scores and optional cloud recognition. Manage saved scores or revoke access."
+    />
+    <title>Privacy Policy · Honu Lab</title>
+    <link rel="icon" href="/icon-192.png" />
+    <style>
+      @font-face {
+        font-family: Inter;
+        src: url(/inter.woff2) format("woff2");
+        font-display: swap;
+      }
+      :root {
+        color-scheme: dark;
+        --purple: #c7b5ff;
+        --muted: #adafbd;
+        --edge: #30313c;
+        scroll-padding-top: 24px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #101115;
+        color: #dedee8;
+        font:
+          16px/1.78 Inter,
+          "PingFang SC",
+          "Hiragino Sans",
+          "Microsoft YaHei",
+          sans-serif;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right)
+          env(safe-area-inset-bottom) env(safe-area-inset-left);
+      }
+      main,
+      .bar {
+        width: min(1080px, 91%);
+        margin: auto;
+      }
+      a {
+        color: var(--purple);
+        text-underline-offset: 0.22em;
+        overflow-wrap: anywhere;
+      }
+      a:hover,
+      a:focus-visible {
+        color: white;
+      }
+      a:focus-visible {
+        outline: 2px solid var(--purple);
+        outline-offset: 4px;
+      }
+      .bar,
+      .brand,
+      footer,
+      .languages {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .bar {
+        padding: 20px 0;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        gap: 9px;
+        font-size: 23px;
+        font-weight: 740;
+        color: white;
+        letter-spacing: -0.8px;
+      }
+      .brand svg {
+        width: 32px;
+        height: 32px;
+      }
+      .bar a,
+      nav a {
+        text-decoration: none;
+      }
+      .languages {
+        border: 1px solid var(--edge);
+        border-radius: 12px;
+        background: #191a21;
+        padding: 4px;
+        gap: 3px;
+      }
+      .languages a {
+        color: #d2d2e0;
+        font-size: 14px;
+        line-height: 36px;
+        padding: 0 15px;
+        border-radius: 8px;
+      }
+      .languages a[aria-current] {
+        background: #bba4ff;
+        color: #171027;
+        font-weight: 650;
+      }
+      header {
+        display: flex;
+        flex-direction: column-reverse;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 38px 4%;
+        border-radius: 18px;
+        background: #25243b url(/scene.webp) 64% center/cover;
+        box-shadow: inset 0 0 0 1px #fff1;
+      }
+      h1,
+      h2 {
+        margin: 0;
+        font-weight: 670;
+        line-height: 1.32;
+        color: #faf9ff;
+        letter-spacing: -0.03em;
+        text-wrap: balance;
+      }
+      h1 {
+        font-size: clamp(28px, 4vw, 44px);
+        text-shadow: 0 1px 12px #1a1328;
+      }
+      time {
+        font-size: 14px;
+        color: #e1def0;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 26% minmax(0, 1fr);
+        gap: 7%;
+        padding: 40px 2%;
+      }
+      nav {
+        align-self: start;
+        position: sticky;
+        top: 24px;
+        font-size: 14px;
+      }
+      nav strong {
+        color: #fff;
+        font-size: 15px;
+      }
+      ol {
+        list-style: none;
+        margin: 14px 0;
+        padding: 0;
+        border-left: 1px solid #454456;
+      }
+      nav a {
+        display: block;
+        padding: 7px 0 7px 16px;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      nav a:hover {
+        box-shadow: -2px 0 var(--purple);
+      }
+      p {
+        margin: 14px 0 0;
+      }
+      .intro {
+        margin: 0;
+        font-size: 18px;
+        color: #f4f1ff;
+        line-height: 1.7;
+      }
+      section,
+      footer {
+        margin-top: 32px;
+        padding-top: 30px;
+        border-top: 1px solid var(--edge);
+      }
+      h2 {
+        font-size: 23px;
+        display: flex;
+        align-items: baseline;
+        gap: 13px;
+      }
+      h2 span {
+        font-size: 14px;
+        letter-spacing: 0.04em;
+        font-weight: 580;
+        color: var(--purple);
+      }
+      strong {
+        color: #fff;
+        font-weight: 640;
+      }
+      code {
+        overflow-wrap: anywhere;
+        color: #88e2d4;
+        font-size: 0.92em;
+      }
+      footer {
+        font-size: 14px;
+        padding-bottom: 24px;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      @media (max-width: 780px) {
+        .layout {
+          display: block;
+          padding: 24px 1%;
+        }
+        nav {
+          position: static;
+          margin-bottom: 20px;
+        }
+        ol {
+          columns: 2;
+          margin: 8px 0;
+          border: 0;
+          column-gap: 18px;
+        }
+        nav a {
+          padding: 6px 0;
+          color: var(--purple);
+        }
+        li {
+          break-inside: avoid;
+        }
+        nav a:hover {
+          box-shadow: none;
+          text-decoration: underline;
+        }
+        header {
+          background-image:
+            linear-gradient(90deg, #121122aa, #17133344), url(/scene.webp);
+          padding: 26px 20px;
+        }
+        h2 {
+          font-size: 21px;
+        }
+        .intro {
+          font-size: 17px;
+        }
+      }
+      @media (max-width: 540px) {
+        .bar {
+          padding: 14px 0;
+          gap: 8px;
+        }
+        .brand {
+          font-size: 18px;
+          gap: 5px;
+        }
+        .brand svg {
+          width: 23px;
+          height: 24px;
+        }
+        .languages a {
+          padding: 0 8px;
+          font-size: 12px;
+        }
+        :lang(ja) h1 {
+          font-size: clamp(21px, 6.5vw, 30px);
+        }
+        time {
+          font-size: 13px;
+        }
+      }
+      @media print {
+        .bar,
+        nav,
+        footer {
+          display: none;
+        }
+        .layout {
+          display: block;
+        }
+        body,
+        header {
+          background: white;
+        }
+        body * {
+          color: #111 !important;
+        }
+        h2 {
+          break-after: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <a class="brand" href="/"><!--TURTLE-->Honu Lab</a>
+      <div
+        class="languages"
+        role="navigation"
+        aria-label="Language / 语言 / 言語"
+      >
+        <a lang="zh-CN" href="#zh">中文</a>
+        <a lang="ja" href="#ja">日本語</a>
+        <a lang="en" href="#en">English</a>
+      </div>
+    </div>
+    <main>
+      <!--ARTICLES-->
+    </main>
+    <script>
+      const articles = [...document.querySelectorAll("article")];
+      function preferred() {
+        let saved;
+        try {
+          saved = localStorage.getItem("honu-lab.language");
+        } catch {}
+        for (const locale of [
+          saved,
+          ...(navigator.languages || []),
+          navigator.language,
+        ]) {
+          const code = locale?.toLowerCase().split(/[-_]/)[0];
+          if (articles.some((article) => article.id === code)) return code;
+        }
+        return "en";
+      }
+      function display() {
+        const target = document.getElementById(location.hash.slice(1));
+        const active =
+          target?.closest("article") || document.getElementById(preferred());
+        for (const article of articles) article.hidden = article !== active;
+        for (const link of document.querySelectorAll(".languages a")) {
+          if (link.hash === "#" + active.id)
+            link.setAttribute("aria-current", "page");
+          else link.removeAttribute("aria-current");
+        }
+        document.documentElement.lang = active.lang;
+        document.title = active.querySelector("h1").textContent + " · Honu Lab";
+        if (target === active) window.scrollTo(0, 0);
+        else if (target) target.scrollIntoView();
+      }
+      window.addEventListener("hashchange", display);
+      display();
+    </script>
+  </body>
+</html>

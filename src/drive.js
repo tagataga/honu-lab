@@ -136,7 +136,22 @@ export function driveButton(container, open, close, tell) {
   button.id = "drive";
   button.className = "cancel";
   button.textContent = tr("从 Google Drive 选择");
-  container.prepend(button);
+  const disclosure = document.createElement("div");
+  disclosure.className = "driveNotice";
+  const policy = document.createElement("a");
+  policy.href = "/privacy/";
+  policy.target = "_blank";
+  policy.rel = "noopener";
+  policy.textContent = tr("隐私政策");
+  disclosure.append(
+    tr(
+      "Honu Lab 读取你选中的乐谱用于预览和排练，在此浏览器保存副本和文件 ID，并记住上次的文件夹。仅在另行确认云端识谱时才会上传整份乐谱。",
+    ),
+    " ",
+    policy,
+    button,
+  );
+  container.prepend(disclosure);
   button.onclick = async () => {
     const fail = "无法连接 Google Drive，请重试或选择本地文件";
     if (!ready) {

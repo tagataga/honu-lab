@@ -1502,5 +1502,17 @@
   "搜索音色": {
     "ja": "音色を検索",
     "en": "Search sounds"
+  },
+  "隐私政策": {
+    "ja": "プライバシーポリシー",
+    "en": "Privacy Policy"
+  },
+  "Honu Lab 可分声部播放乐谱、调节混音和循环练习。你可以从 Google Drive 选择乐谱，在浏览器里打开并保存副本。": {
+    "ja": "Honu Lab ではパート別の再生、音量調整、繰り返し練習ができます。Google ドライブで選択した楽譜を開き、このブラウザにコピーを保存できます。",
+    "en": "Use Honu Lab to play individual parts, mix a score and loop passages. You can select a score from Google Drive to open and keep a copy in this browser."
+  },
+  "Honu Lab 读取你选中的乐谱用于预览和排练，在此浏览器保存副本和文件 ID，并记住上次的文件夹。仅在另行确认云端识谱时才会上传整份乐谱。": {
+    "ja": "Honu Lab は選んだ楽譜をプレビューと練習のために読み込み、コピーとファイル ID、前回のフォルダ情報をこのブラウザに保存します。別途クラウド認識を実行した場合にのみ楽譜全体を送信します。",
+    "en": "Honu Lab reads the score you select for preview and practice. This browser saves a copy and file ID and remembers the last folder. The whole score is uploaded only if you separately confirm cloud recognition."
   }
 }

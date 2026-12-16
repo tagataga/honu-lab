@@ -9,6 +9,7 @@ if (
   !html.includes("Honu Lab") ||
   !html.includes("honu-lab.pages.dev") ||
   !html.includes("manifest.webmanifest") ||
+  !html.includes('href="/privacy/"') ||
   Buffer.byteLength(html) >= 25 * 1024 * 1024
 )
   throw Error("Invalid build");
@@ -46,6 +47,14 @@ if (
   !files["sw.js"].includes("honu-shell-")
 )
   throw Error("Invalid PWA");
+const policy = fs.readFileSync(dir + "privacy/index.html", "utf8");
+for (const locale of ["en", "zh", "ja"])
+  if (!policy.includes('id="' + locale + '"'))
+    throw Error("Missing privacy policy: " + locale);
+fs.mkdirSync("dist/privacy", { recursive: true });
+fs.writeFileSync("dist/privacy/index.html", policy);
+if (fs.readdirSync("dist/privacy").some((f) => f !== "index.html"))
+  throw Error("Unexpected privacy file");
 fs.mkdirSync("dist/samples", { recursive: true });
 for (let n = 0; n <= 128; n++) {
   const file = packs[n];
@@ -67,7 +76,7 @@ for (let n = 0; n <= 128; n++) {
 for (const [name, data] of Object.entries(files))
   fs.writeFileSync("dist/" + name, data);
 for (const name of fs.readdirSync("dist"))
-  if (name !== "samples" && !Object.hasOwn(files, name))
+  if (name !== "samples" && name !== "privacy" && !Object.hasOwn(files, name))
     throw Error("Unexpected file " + name);
 for (const name of fs.readdirSync("dist/samples")) {
   if (!/^\d+-[a-f0-9]{12}\.bin$/.test(name))

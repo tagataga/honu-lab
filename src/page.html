@@ -12,7 +12,8 @@
 <!--END PWA-->
 <title>Honu Lab · 海龟实验室 · 分声部排练室</title>
 <link rel="icon" href="data:image/svg+xml,ICONDATA">
-<style>/*STYLE*/</style></head>
+<style>/*STYLE*/</style>
+<noscript><style>body{visibility:visible!important}main.wrap>:not(.siteInfo),nav{display:none}</style></noscript></head>
 <body style="visibility:hidden">
 <header><div class="wrap bar">
 <div class="brand" title="海龟实验室"><!--TURTLE-->Honu Lab</div>
@@ -69,6 +70,12 @@
 </div>
 </section>
 <footer><span><kbd>S</kbd> 独奏</span><span><kbd>M</kbd> 静音</span><em></em><span><kbd>Space</kbd> 播放 / 暂停</span><span><kbd>←</kbd><kbd>→</kbd> 切换小节</span></footer>
+<!--PWA-->
+<div class="siteInfo">
+  <span>Honu Lab 可分声部播放乐谱、调节混音和循环练习。你可以从 Google Drive 选择乐谱，在浏览器里打开并保存副本。</span>
+  <a id="privacy" href="/privacy/" target="_blank" rel="noopener">隐私政策</a>
+</div>
+<!--END PWA-->
 </main>
 <dialog id="modal"><div class="dialogHead"><h2></h2><button id="close" aria-label="关闭"><i data-i="X" data-size="21"></i></button></div><div id="content"></div></dialog>
 <input type="file" id="file" accept=".xml,.musicxml,.mxl,.mid,.midi,.pdf,.png,.jpg,.jpeg,.webp" hidden>

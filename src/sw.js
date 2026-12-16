@@ -13,7 +13,7 @@ self.addEventListener("install", (event) =>
     (async () => {
       const cache = await caches.open(shell);
       await cache.addAll(
-        ["./", "manifest.webmanifest"].map(
+        ["./", "manifest.webmanifest", "privacy/"].map(
           (path) => new Request(new URL(path, home), { cache: "reload" }),
         ),
       );
@@ -65,7 +65,13 @@ self.addEventListener("fetch", (event) => {
   )
     return;
   const path = req.url.slice(home.length).split("?")[0];
-  if (path === "" || path === "index.html" || path === "manifest.webmanifest") {
+  if (path === "privacy/" || path === "privacy/index.html") {
+    event.respondWith(respond(req, home + "privacy/", false));
+  } else if (
+    path === "" ||
+    path === "index.html" ||
+    path === "manifest.webmanifest"
+  ) {
     event.respondWith(
       respond(req, path === "manifest.webmanifest" ? home + path : home, false),
     );

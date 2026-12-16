@@ -73,7 +73,7 @@ function page(web, packs = {}, media = "") {
       "/*SCRIPT*/",
       () => code + "\n/*\n" + licenses.replaceAll("*/", "* /") + "\n*/",
     );
-  if (!web) html = html.replace(/<!--PWA-->[\s\S]*?<!--END PWA-->/, "");
+  if (!web) html = html.replace(/<!--PWA-->[\s\S]*?<!--END PWA-->/g, "");
   return html;
 }
 async function build() {
@@ -131,12 +131,18 @@ async function build() {
     fs.readFileSync("scene.webp"),
   );
   const html = page(true, packs, media);
+  const privacy = require("./privacy.cjs")(turtle);
+  fs.mkdirSync(site + "/privacy", { recursive: true });
+  fs.writeFileSync(site + "/privacy/index.html", privacy);
   const sw = read("sw.js");
   fs.writeFileSync(site + "/index.html", html);
   fs.writeFileSync(
     site + "/sw.js",
     sw
-      .replace("__SHELL__", hash(html, sw, read("manifest.webmanifest")))
+      .replace(
+        "__SHELL__",
+        hash(html, privacy, sw, read("manifest.webmanifest")),
+      )
       .replace("__MEDIA__", media),
   );
   console.log(

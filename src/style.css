@@ -1671,3 +1671,51 @@ body {
     padding-block: 1px;
   }
 }
+
+.siteInfo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: #b0b1c1;
+  font-size: 13px;
+  line-height: 1.65;
+  border-top: 1px solid var(--edge);
+  padding: 14px 0 22px;
+}
+.siteInfo a {
+  flex: none;
+  padding: 10px 0;
+  font-weight: 550;
+}
+.siteInfo a,
+.driveNotice a {
+  text-underline-offset: 3px;
+}
+#content .driveNotice {
+  margin: 0 0 18px;
+  background: #181923;
+  border: 1px solid #393945;
+  padding: 12px 14px;
+  border-radius: 12px;
+  line-height: 1.65;
+  font-size: 13px;
+  color: #d0cfdd;
+}
+#content #drive {
+  background: #332b4e;
+  color: #e5dbff;
+  min-height: 42px;
+  margin-top: 10px;
+  font-weight: 550;
+}
+#content #drive:hover {
+  background: #46386a;
+}
+@media (max-width: 660px) {
+  .siteInfo {
+    flex-direction: column;
+    align-items: start;
+    gap: 2px;
+  }
+}

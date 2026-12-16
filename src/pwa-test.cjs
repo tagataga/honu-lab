@@ -4,9 +4,15 @@ const assert = require("node:assert/strict"),
   http = require("node:http");
 const requests = [];
 const server = http.createServer((req, res) => {
-  const path = req.url === "/" ? "index.html" : req.url.slice(1);
+  const pathname = req.url.split("?")[0];
+  const path =
+    pathname === "/"
+      ? "index.html"
+      : pathname === "/privacy/"
+        ? "privacy/index.html"
+        : pathname.slice(1);
   if (
-    !/^(samples\/)?[\w.-]+$/.test(path) ||
+    !/^((?:privacy|samples)\/)?[\w.-]+$/.test(path) ||
     path.includes("..") ||
     !fs.existsSync("cloud/site/dist/" + path)
   ) {
@@ -36,7 +42,8 @@ const server = http.createServer((req, res) => {
   });
   try {
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const p = await b.newPage({ locale: "en-US" }),
+    const context = await b.newContext({ locale: "en-US" });
+    const p = await context.newPage(),
       errors = [];
     p.setDefaultTimeout(10000);
     p.on("pageerror", (e) => errors.push(e.message));
@@ -97,7 +104,71 @@ const server = http.createServer((req, res) => {
     });
     assert.equal(requests.filter((s) => s.startsWith("samples/")).length, 3);
     assert.equal(await p.evaluate(() => Object.keys(actions).length), 7);
+    const policyURL = new URL("/privacy/", p.url()).href;
+    assert.equal(await p.locator("#privacy").getAttribute("href"), "/privacy/");
+    await p.click("#import");
+    if (await p.locator("#drive").count())
+      assert.equal(await p.getAttribute(".driveNotice a", "href"), "/privacy/");
+    await p.click("#close");
+    const policy = await context.newPage();
+    policy.on("pageerror", (e) => errors.push(e.message));
+    await policy.goto(policyURL);
+    assert.equal(
+      await policy.innerText("article:visible h1"),
+      "Privacy Policy",
+    );
+    for (const [lang, title] of [
+      ["zh", "隐私政策"],
+      ["ja", "プライバシーポリシー"],
+      ["en", "Privacy Policy"],
+    ]) {
+      await policy.click('.languages a[href="#' + lang + '"]');
+      await policy.waitForSelector("#" + lang + ":visible");
+      assert.equal(await policy.innerText("article:visible h1"), title);
+      assert.equal(await policy.locator("article:visible section").count(), 7);
+      assert.equal(
+        await policy.locator("article:visible code").innerText(),
+        "https://www.googleapis.com/auth/drive.file",
+      );
+      assert.equal(
+        await policy
+          .locator(
+            'article:visible a[href="https://github.com/tagataga/honu-lab/issues"]',
+          )
+          .count(),
+        1,
+      );
+      await policy.click("#" + lang + ' nav a[href="#' + lang + '-6"]');
+      assert(await policy.locator("#" + lang + "-6").isVisible());
+      for (const width of [320, 390, 768, 1280]) {
+        await policy.setViewportSize({ width, height: 840 });
+        assert(
+          await policy.evaluate(() => document.body.scrollWidth <= innerWidth),
+          lang + " privacy overflow at " + width,
+        );
+      }
+    }
+    const staticPage = await b.newPage({ javaScriptEnabled: false });
+    assert.equal((await staticPage.goto(policyURL)).status(), 200);
+    assert.equal(await staticPage.locator("article:visible h1").count(), 3);
+    await staticPage.close();
+    await p.selectOption("#language", "ja");
+    await policy.goto(policyURL + "?check=1");
+    assert.equal(
+      await policy.innerText("article:visible h1"),
+      "プライバシーポリシー",
+    );
+    await p.selectOption("#language", "en");
     await p.context().setOffline(true);
+    await policy.goto(policyURL + "?offline=1");
+    assert.equal(
+      await policy.innerText("article:visible h1"),
+      "Privacy Policy",
+    );
+    await policy.close();
+    console.log(
+      "Public trilingual privacy page, anchors, local language, layout, no-JS and offline checks passed",
+    );
     await p.reload();
     await loaded();
     assert.equal(
