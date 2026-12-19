@@ -131,6 +131,7 @@ async function record(file, data, source) {
   }
 }
 setupMedia(player);
+player.onAudioStall = () => tell("音频已中断，请轻点播放继续。");
 player.onLoopChange = persist;
 function show(id, txt) {
   if ($(id).textContent !== String(txt)) $(id).textContent = txt;

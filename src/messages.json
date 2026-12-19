@@ -235,6 +235,10 @@
     "ja": "全パートの音量と音色を初期設定に戻しました",
     "en": "All parts, volumes and instruments reset"
   },
+  "音频已中断，请轻点播放继续。": {
+    "ja": "音声が中断されました。再生をタップして続けてください。",
+    "en": "Audio was interrupted. Tap Play to continue."
+  },
   "节拍器已开启": {
     "ja": "メトロノームをオンにしました",
     "en": "Metronome on"

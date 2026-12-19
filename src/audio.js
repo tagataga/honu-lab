@@ -103,12 +103,14 @@ export class Player {
     if (this.playing) return;
     this.activate?.();
     this.init();
-    this.ctx.resume().catch(() => this.pause());
     if (this.pos >= this.stop - 0.001 || this.pos < (this.loop?.a ?? 0))
       this.pos = this.loop?.a ?? 0;
     const c = this.ctx;
     this.running = new Map();
-    this.bus = c.createGain();
+    const bus = (this.bus = c.createGain());
+    c.resume().catch(() => {
+      if (this.bus === bus) this.pause();
+    });
     this.bus.connect(this.out);
     this.bus.connect(this.room);
     this.tickBus = c.createGain();
@@ -133,7 +135,7 @@ export class Player {
     this.cursorTime = this.anchor = c.currentTime + 0.026;
     this.cursorStart = this.pos;
     this.schedule();
-    this.stopClock = createClock(() => this.schedule());
+    this.stopClock = createClock(this);
     this.state?.();
   }
   pause() {
@@ -147,6 +149,14 @@ export class Player {
     for (const source of this.running.keys())
       source.stop(this.ctx.currentTime + 0.032);
     setTimeout(() => old.disconnect(), 42);
+  }
+  resetAudio() {
+    // A pending resume may never settle. Keep the position and let the
+    // next user gesture create a new context.
+    this.pause();
+    this.ctx.close().catch(() => {});
+    this.ctx = null;
+    this.onAudioStall?.();
   }
   seek(t) {
     const resume = this.playing;

@@ -212,6 +212,94 @@ const server = http.createServer((req, res) => {
       }),
       false,
     );
+    // Model the desktop UA used by iPadOS in Safari and on the Home Screen.
+    for (const standalone of [true, false]) {
+      const ipad = await b.newPage({
+        hasTouch: true,
+        viewport: { width: 1024, height: 768 },
+      });
+      ipad.setDefaultTimeout(7000);
+      ipad.on("pageerror", (e) => errors.push(e.message));
+      await ipad.addInitScript((standalone) => {
+        Object.defineProperties(navigator, {
+          platform: { value: "MacIntel" },
+          maxTouchPoints: { value: 5 },
+          standalone: { value: standalone },
+        });
+        // Also model a Worker that never emits a tick or error.
+        if (standalone)
+          window.Worker = class {
+            terminate() {}
+          };
+        window.mediaPlays = 0;
+        HTMLMediaElement.prototype.play = async () => ++mediaPlays;
+        window.notes = [];
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (at) {
+          window.ctx = this.context;
+          notes.push(at);
+          return start.call(this, at);
+        };
+      }, standalone);
+      await ipad.goto(p.url());
+      await ipad.waitForSelector("#loading", { state: "hidden" });
+      await ipad.tap("#play");
+      await ipad.waitForFunction(() => window.ctx?.currentTime > 2);
+      const initial = await ipad.evaluate(() => ({
+        mediaPlays,
+        subsequentNotes: notes.some((t) => t > 1),
+      }));
+      assert.deepEqual(initial, { mediaPlays: 0, subsequentNotes: true });
+      // Interrupt while visible, without a pageshow or visibilitychange event.
+      const frozen = await ipad.evaluate(async () => {
+        await ctx.suspend();
+        // WebKit sometimes reports "running" with a frozen clock. Require
+        // the suspend/resume cycle in that case.
+        const state = navigator.standalone ? "interrupted" : "running";
+        Object.defineProperty(ctx, "state", {
+          value: state,
+          configurable: true,
+        });
+        const suspend = ctx.suspend.bind(ctx);
+        ctx.suspend = () => {
+          delete ctx.state;
+          return suspend();
+        };
+        const resume = ctx.resume.bind(ctx);
+        ctx.resume = () => {
+          if (ctx.state === "running") return Promise.resolve();
+          delete ctx.state;
+          return resume();
+        };
+        return ctx.currentTime;
+      });
+      await ipad.waitForFunction((t) => ctx.currentTime > t + 0.5, frozen);
+      assert.equal(await ipad.locator("#play.paused").count(), 0);
+      if (!standalone) {
+        // No resolution or rejection: allow the next tap to start a new
+        // context at the saved position instead of hanging in Pause forever.
+        const pos = await ipad.evaluate(async () => {
+          window.stuck = ctx;
+          await ctx.suspend();
+          ctx.resume = () => new Promise(() => {});
+          return document.querySelector("#seek").valueAsNumber;
+        });
+        await ipad.waitForSelector("#play.paused");
+        await ipad.waitForSelector("#toast:visible");
+        await ipad.tap("#play");
+        await ipad.waitForFunction(
+          (pos) =>
+            ctx !== stuck &&
+            stuck.state === "closed" &&
+            document.querySelector("#seek").valueAsNumber > pos + 5,
+          pos,
+        );
+      }
+      await ipad.tap("#play");
+      await ipad.waitForSelector("#play.paused");
+      await ipad.close();
+    }
+    console.log("Simulated iPad Safari and Home Screen audio recovery passed");
     assert.deepEqual(errors, []);
     console.log(
       "PWA cache, offline shell, audio samples and Media Session passed",

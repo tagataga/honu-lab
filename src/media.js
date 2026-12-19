@@ -6,7 +6,48 @@ function safe(action) {
     /* Optional platform capability. */
   }
 }
-export function createClock(tick) {
+const ios =
+  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+// WebKit can stop advancing currentTime even with state === "running".
+// Check independently of the Worker, which can also stop without an error.
+function watchPlayback(player, lastTick) {
+  const { ctx, bus } = player;
+  let time = ctx.currentTime,
+    stalled = 0;
+  return setInterval(() => {
+    if (document.hidden) {
+      stalled = 0;
+      return;
+    }
+    if (performance.now() - lastTick() > 65) player.schedule();
+    if (!player.playing || player.bus !== bus) return;
+    if (ctx.currentTime !== time) {
+      time = ctx.currentTime;
+      stalled = 0;
+      return;
+    }
+    // Count 60 ms foreground checks: retry after ~0.5 s, give up at ~2.5 s.
+    // A long OS sleep shouldn't count as a series of failed checks.
+    stalled++;
+    if (stalled === 8) {
+      const recover = async () => {
+        if (ctx.state === "running") await ctx.suspend();
+        if (player.playing && player.bus === bus && !document.hidden)
+          await ctx.resume();
+      };
+      recover().catch(() => {});
+    } else if (stalled === 42) player.resetAudio();
+  }, 60);
+}
+export function createClock(player) {
+  let last = performance.now();
+  const tick = () => {
+    last = performance.now();
+    player.schedule();
+  };
+  const monitor = ios ? watchPlayback(player, () => last) : null;
   let worker, interval;
   const fallback = () => {
     worker?.terminate();
@@ -35,58 +76,24 @@ export function createClock(tick) {
       worker.terminate();
     }
     clearInterval(interval);
+    clearInterval(monitor);
   };
-}
-function silentLoop() {
-  // Short, unsigned 8-bit PCM WAV. A media element pairs Web Audio with iOS playback controls.
-  const data = new Uint8Array(8044).fill(128);
-  const v = new DataView(data.buffer);
-  for (const [offset, text] of [
-    [0, "RIFF"],
-    [8, "WAVEfmt "],
-    [36, "data"],
-  ])
-    data.set(new TextEncoder().encode(text), offset);
-  for (const [offset, n] of [
-    [4, 8036],
-    [16, 16],
-    [20, 65537],
-    [24, 8000],
-    [28, 8000],
-    [32, 524289],
-    [40, 8000],
-  ])
-    v.setUint32(offset, n, true);
-  const audio = new Audio(
-    URL.createObjectURL(new Blob([data], { type: "audio/wav" })),
-  );
-  audio.loop = true;
-  audio.setAttribute("playsinline", "");
-  return audio;
 }
 export function setupMedia(player) {
   const session = navigator.mediaSession;
-  let loop,
-    last = -Infinity;
+  let last = -Infinity;
   const resume = () => {
     if (!player.playing) return;
     if (player.ctx.state !== "running") player.ctx.resume().catch(() => {});
-    if (loop?.paused) loop.play().catch(() => {});
     player.schedule();
   };
   document.addEventListener("visibilitychange", resume);
   window.addEventListener("pageshow", resume);
   player.activate = () => {
     safe(() => {
-      if (navigator.audioSession) navigator.audioSession.type = "playback";
+      const audio = navigator.audioSession;
+      if (audio && audio.type !== "playback") audio.type = "playback";
     });
-    if (
-      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
-    ) {
-      loop ??= silentLoop();
-      loop.play().catch(() => {});
-    }
   };
   player.position = (force = false) => {
     if (!session || !player.score) return;
@@ -103,7 +110,6 @@ export function setupMedia(player) {
     );
   };
   player.state = () => {
-    if (!player.playing) loop?.pause();
     if (session)
       safe(
         () => (session.playbackState = player.playing ? "playing" : "paused"),
