@@ -89,6 +89,8 @@
   border: 1px solid #494956;
   border-radius: 6px;
 }
+#repeatOption {display:flex;align-items:center;gap:5px;min-height:32px;}
+#followRepeats {accent-color:var(--purple);width:16px;height:16px;}
 #sheet {
   overflow: hidden;
 }

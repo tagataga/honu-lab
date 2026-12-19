@@ -80,6 +80,7 @@ export function save(player) {
     reference: player.score.reference && {
       file: player.score.reference.file,
       offset: player.score.reference.offset,
+      repeats: player.score.reference.repeats,
     },
     rate: player.rate,
     loop: player.loop,

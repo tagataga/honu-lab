@@ -23,11 +23,29 @@ const licenses = [
   "opensheetmusicdisplay/LICENSE",
   "opensheetmusicdisplay/build/opensheetmusicdisplay.min.js.LICENSE.txt",
   "midi-file/LICENSE.md",
+  "pdfjs-dist/LICENSE",
+  ...["JBIG2", "OPENJPEG", "PDFJS_JBIG2", "PDFJS_OPENJPEG"].map(
+    (name) => "pdfjs-dist/wasm/LICENSE_" + name,
+  ),
   "@fontsource-variable/inter/LICENSE",
 ]
   .map((s) => s + "\n" + read("../node_modules/" + s))
   .join("\n\n");
 const turtle = read("honu.svg");
+// Ship the same local renderer in the single-file build and offline PWA.
+const pdfDir = "../node_modules/pdfjs-dist/";
+const pdf = {
+  api: read(pdfDir + "legacy/build/pdf.min.mjs"),
+  worker: read(pdfDir + "legacy/build/pdf.worker.min.mjs"),
+  decoders: Object.fromEntries(
+    ["jbig2.wasm", "openjpeg.wasm"].map((name) => [
+      name,
+      fs.readFileSync(pdfDir + "wasm/" + name).toString("base64"),
+    ]),
+  ),
+};
+const pdfModule = "export default " + JSON.stringify(pdf) + ";";
+const pdfPath = "pdf-engine.js?v=" + hash(pdfModule);
 function page(web, packs = {}, media = "") {
   const clientId = process.env.GOOGLE_CLIENT_ID,
     key = process.env.GOOGLE_API_KEY,
@@ -45,6 +63,8 @@ function page(web, packs = {}, media = "") {
     target: "es2022",
     charset: "utf8",
     define: {
+      __PDF_EMBED__: web ? "null" : JSON.stringify(pdf),
+      __PDF_PATH__: JSON.stringify("./" + pdfPath),
       __PROCESSOR__: JSON.stringify(read("ensemble-processor.js")),
       __DRIVE__: JSON.stringify(drive),
       __SITE__: String(web),
@@ -83,6 +103,7 @@ async function build() {
   fs.copyFileSync("server.cjs", out + "/local/server.cjs");
   fs.copyFileSync("../Start-Honu-Lab.cmd", out + "/Start-Honu-Lab.cmd");
   fs.mkdirSync(site, { recursive: true });
+  fs.writeFileSync(site + "/pdf-engine.js", pdfModule);
   fs.copyFileSync(font, site + "/inter.woff2");
   for (const f of ["manifest.webmanifest", "scene.webp"])
     fs.copyFileSync(f, site + "/" + f);
@@ -140,7 +161,7 @@ async function build() {
     fs.writeFileSync(dir + "/index.html", content);
     return content;
   });
-  const sw = read("sw.js");
+  const sw = read("sw.js").replace("__PDF_PATH__", pdfPath);
   fs.writeFileSync(site + "/index.html", html);
   fs.writeFileSync(
     site + "/sw.js",

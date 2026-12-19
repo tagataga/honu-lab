@@ -38,6 +38,12 @@
 </section>
 <section id="paper" hidden>
 <div class="paperbar"><i data-i="BookOpen"></i><strong id="paperName"></strong><button id="convert">识谱转换</button><button class="quiet" id="fold"></button><button id="closePaper" aria-label="移除对照谱" title="移除对照谱"><i data-i="X"></i></button></div>
+<div id="pdfTools" hidden>
+<button id="pdfPrev" aria-label="上一页" title="上一页">‹</button>
+<span id="pdfPages" aria-live="polite"></span>
+<button id="pdfNext" aria-label="下一页" title="下一页">›</button>
+<button id="pdfSingle" aria-pressed="true">单页</button><button id="pdfSpread" aria-pressed="false">双页</button>
+</div>
 <div id="paperView"></div>
 <div id="quick"></div>
 </section>
@@ -45,6 +51,7 @@
 <button id="attach" type="button"><i data-i="FileUp" data-size="16"></i><span>关联乐谱</span></button>
 <input hidden id="referenceFile" type="file" accept=".musicxml,.xml,.mxl,.pdf,.png,.jpg,.jpeg,.webp">
 <span id="referenceName"></span>
+<label id="repeatOption" hidden><input type="checkbox" id="followRepeats">按反复记号跟谱</label>
 <label id="alignment" hidden><span>小节偏移</span><input id="offset" type="number" step="1" value="0"></label>
 <button id="detach" hidden>解除关联</button>
 </section>

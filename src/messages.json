@@ -298,6 +298,16 @@
   },
   "解除关联": { "ja": "関連付けを解除", "en": "Unlink" },
   "小节偏移": { "ja": "小節のずれ", "en": "Bar offset" },
+  "按反复记号跟谱": { "ja": "反復記号に従う", "en": "Follow repeats" },
+  "上一页": { "ja": "前のページ", "en": "Previous page" },
+  "下一页": { "ja": "次のページ", "en": "Next page" },
+  "单页": { "ja": "単ページ", "en": "Single" },
+  "双页": { "ja": "見開き", "en": "Spread" },
+  "正在打开 PDF…": { "ja": "PDF を読み込み中…", "en": "Opening PDF…" },
+  "若 MIDI 已演奏反复段，可以打开「按反复记号跟谱」。这只影响谱面定位。": {
+    "ja": "MIDI に反復が含まれる場合は「反復記号に従う」をオンにしてください。楽譜の表示位置だけが変わります。",
+    "en": "If the MIDI plays repeated sections, enable Follow repeats. This only changes score tracking."
+  },
   "谱面第 1 小节对应 MIDI 第 {n} 小节": {
     "ja": "楽譜の第1小節 ＝ MIDI の第{n}小節",
     "en": "Score bar 1 = MIDI bar {n}"

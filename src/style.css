@@ -484,7 +484,7 @@ input[type="range"]:hover::-webkit-slider-thumb {
   width: 1px;
   background: #535461;
 }
-canvas {
+#mix canvas {
   display: block;
   position: absolute;
   inset: 0;
@@ -917,12 +917,24 @@ h2 {
   width: 100%;
   margin: auto;
 }
-#paperView iframe {
-  width: 100%;
-  border: none;
-  height: 53vh;
-  display: block;
+#pdfTools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 4px 7px;
+  font-size: 13px;
 }
+body:not(.reading) #pdfTools {display:none}
+#pdfTools button { min-width:36px; height:36px; padding:0 9px; }
+#pdfPrev, #pdfNext {font-size:24px;}
+#pdfTools button:disabled {opacity:0.36;cursor:default}
+#pdfTools button[aria-pressed="true"] {background: #bba5ff;color:#1d1534;}
+#pdfPages {min-width:64px;font-variant-numeric:tabular-nums;text-align:center;}
+#pdfSheets {display:flex;align-items:flex-start;justify-content:center;gap:6px;padding:6px;}
+#pdfSheets canvas {display:block;min-width:0;max-width:100%;height:auto;cursor:zoom-in;background:white;}
+#pdfSheets.zoom {width:180%}
+#pdfSheets.zoom canvas {cursor:zoom-out}
 @media (min-width: 761px) {
   :root {
     --row: clamp(80px, 10.9vh, 122px);
@@ -1411,8 +1423,7 @@ h2 {
   background: #111224bc;
   border-radius: 9px;
 }
-.reading #paperView,
-.reading #paperView iframe {
+.reading #paperView {
   height: clamp(285px, calc(100dvh - 450px), 78vh);
   max-height: none;
 }
@@ -1436,8 +1447,7 @@ h2 {
   .paperbar #fold {
     padding-inline: 7px;
   }
-  .reading #paperView,
-  .reading #paperView iframe {
+  .reading #paperView {
     height: clamp(240px, calc(100dvh - 395px), 74vh);
   }
 }

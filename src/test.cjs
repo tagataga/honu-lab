@@ -320,13 +320,13 @@ const midi = writeMidi({
     const pdf = await doc.pdf();
     await doc.close();
     await attach("linked.pdf",pdf);
-    await p.waitForSelector("#paperView iframe");
+    await p.waitForSelector("#pdfSheets canvas");
     assert.equal(await txt("#title"),"demo");
     assert(await p.isHidden("#convert"));
     await click("#detach");
     await upload("score.pdf", pdf);
     await wait(350);
-    assert(await p.isVisible("#paperView iframe"));
+    await p.waitForSelector("#pdfSheets canvas");
     await p.screenshot({ path: "paper.png" });
     await click("#closePaper");
     console.log("MIDI, invalid file recovery, image, PDF passed");

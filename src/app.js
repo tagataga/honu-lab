@@ -36,6 +36,7 @@ import {
 import { example, demos, tones, readScore, locate } from "./scores.js";
 import { Player } from "./audio.js";
 import { readReference, referenceView } from "./reference.js";
+import { showPdf } from "./pdf-view.js";
 import {
   setupSheet,
   invalidateSheet,
@@ -118,6 +119,7 @@ let score,
   barIdx = 0,
   timer,
   paperURL,
+  disposePdf,
   level = 0.76;
 let updateMixer;
 function persist() {
@@ -837,6 +839,7 @@ function refreshReference() {
   const ref = score.reference;
   $("detach").hidden = !ref;
   $("alignment").hidden = !ref?.sheet;
+  $("repeatOption").hidden = true;
   const hint = tr(
     "关联的乐谱仅保存在本机。正偏移跳过 MIDI 开头的小节，负偏移跳过谱面开头的小节。",
   );
@@ -845,24 +848,40 @@ function refreshReference() {
   show("referenceName", name);
   $("referenceName").title = name;
   if (ref?.sheet) {
-    $("offset").min = 1 - ref.sheet.bars.length;
+    ref.view ??= referenceView(score, ref);
+    $("repeatOption").hidden = !ref.view.order;
+    $("followRepeats").checked = ref.repeats;
+    $("offset").min =
+      1 - (ref.repeats ? ref.view.order : ref.sheet.bars).length;
+    ref.offset = Math.max(ref.offset, Number($("offset").min));
     $("offset").max = score.bars.length - 1;
     $("offset").value = ref.offset;
-    ref.view ??= referenceView(score, ref);
   }
 }
 function alignLabel() {
-  const offset = score.reference.offset;
+  const ref = score.reference,
+    offset = ref.offset;
   show(
     "sheetType",
     tr(
       offset < 0
         ? "MIDI 第 1 小节对应谱面第 {n} 小节"
         : "谱面第 1 小节对应 MIDI 第 {n} 小节",
-      { n: 1 + Math.abs(offset) },
+      {
+        n:
+          1 +
+          (offset < 0 && ref.repeats
+            ? ref.view.order[-offset]
+            : Math.abs(offset)),
+      },
     ),
   );
 }
+$("followRepeats").onchange = () => {
+  score.reference.repeats = $("followRepeats").checked;
+  refreshReference();
+  syncAlignment();
+};
 $("offset").onchange = () => {
   const input = $("offset");
   if (!input.validity.valid || !Number.isInteger(input.valueAsNumber)) {
@@ -870,13 +889,16 @@ $("offset").onchange = () => {
     return;
   }
   score.reference.offset = input.valueAsNumber;
+  syncAlignment();
+};
+function syncAlignment() {
   if ($("sheet").hidden) switchMode("staff");
   else {
     alignLabel();
     follow(player.time, true);
   }
   persist();
-};
+}
 $("offset").onkeydown = (e) => {
   if (e.key === "Enter") e.target.blur();
 };
@@ -999,6 +1021,7 @@ $("help").onclick = () => {
     "使用帮助",
     "<p><strong>试听和混音</strong></p><p>点击乐器图标即可单独试听，点声部名可换音色。用 S 选中一个或多个独奏声部，M 单独静音。重置可恢复全部声部。</p><p><strong>定位与排练</strong></p><p>点击音符区跳转，点击标尺回到该小节开头。用空格播放或暂停，方向键切换小节，Home 回到开头。循环按钮可设置起止小节。</p><p><strong>导入范围</strong></p><p>按谱面顺序演奏 MusicXML（partwise），按乐器和谱表拆分，反复记号、装饰音等可能省略。MIDI 0/1 按音轨和通道等拆分。音色采用近似匹配，可手动调整。</p>" +
       guide +
+      "<p>若 MIDI 已演奏反复段，可以打开「按反复记号跟谱」。这只影响谱面定位。</p>" +
       "<p><strong>关联乐谱</strong></p><p>打开 MIDI 后，可关联 MusicXML 或 MXL 并按小节跟随播放。PDF 和图片需手动翻页。</p><small>关联的乐谱仅保存在本机。正偏移跳过 MIDI 开头的小节，负偏移跳过谱面开头的小节。</small>" +
       (__SITE__
         ? "<p>在浏览器菜单中选择安装应用，或在 Safari 的分享菜单中选择添加到主屏幕。联网打开过的乐谱音色可离线使用。</p>"
@@ -1007,6 +1030,8 @@ $("help").onclick = () => {
   );
 };
 function removePaper() {
+  disposePdf?.();
+  disposePdf = null;
   converter.setFile(null);
   if (document.body.classList.contains("reading")) switchMode("roll");
   $("paperView").replaceChildren();
@@ -1022,19 +1047,20 @@ $("fold").onclick = () => switchMode($("paperView").hidden ? "paper" : "roll");
 function showPaper(file, linked = false) {
   const pdf = /\.pdf$/i.test(file.name);
   removePaper();
-  const node = document.createElement(pdf ? "iframe" : "img");
-  if (!pdf) node.onclick = () => node.classList.toggle("zoom");
-  node.title = tr("对照谱");
-  node.onerror = () => {
-    if (!node.isConnected) return;
-    $("closePaper").click();
-    tell("无法显示这张图片。");
-  };
-  paperURL = URL.createObjectURL(
-    pdf ? file.slice(0, file.size, "application/pdf") : file,
-  );
-  node.src = paperURL;
-  $("paperView").append(node);
+  if (pdf) disposePdf = showPdf(file);
+  else {
+    const node = document.createElement("img");
+    node.onclick = () => node.classList.toggle("zoom");
+    node.title = tr("对照谱");
+    node.onerror = () => {
+      if (!node.isConnected) return;
+      $("closePaper").click();
+      tell("无法显示这张图片。");
+    };
+    paperURL = URL.createObjectURL(file);
+    node.src = paperURL;
+    $("paperView").append(node);
+  }
   $("paper").hidden = false;
   converter.setFile(linked ? null : file);
   $("convert").hidden = linked;
@@ -1068,7 +1094,11 @@ async function openFile(file, source) {
     const saved = entry?.settings?.reference;
     if (result.kind === "MIDI" && saved) {
       try {
-        result.reference = await readReference(saved.file, saved.offset);
+        result.reference = await readReference(
+          saved.file,
+          saved.offset,
+          saved.repeats,
+        );
       } catch {
         load(result, entry);
         referenceError();

@@ -30,6 +30,7 @@ for (const f of [
   "index.html",
   "manifest.webmanifest",
   "sw.js",
+  "pdf-engine.js",
   "icon-192.png",
   "icon-512.png",
   "apple-touch-icon.png",

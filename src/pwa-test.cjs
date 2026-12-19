@@ -304,6 +304,7 @@ const server = http.createServer((req, res) => {
     }
     console.log("Simulated iPad Safari and Home Screen audio recovery passed");
     await require("./ensemble-test.cjs")(b, p.url());
+    await require("./reference-test.cjs")(b, p.url());
     assert.deepEqual(errors, []);
     console.log(
       "PWA cache, offline shell, audio samples and Media Session passed",

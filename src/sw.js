@@ -2,6 +2,7 @@ const shell = "honu-shell-__SHELL__",
   media = "honu-media-__MEDIA__";
 const home = self.registration.scope;
 const assets = [
+  "__PDF_PATH__",
   "inter.woff2",
   "icon-192.png",
   "icon-512.png",
@@ -66,7 +67,9 @@ self.addEventListener("fetch", (event) => {
     return;
   const path = req.url.slice(home.length).split(/[?#]/, 1)[0];
   const page = path.replace(/index\.html$/, "");
-  if (page === "privacy/" || page === "terms/") {
+  if (path === "pdf-engine.js") {
+    event.respondWith(respond(req, req.url, true));
+  } else if (page === "privacy/" || page === "terms/") {
     event.respondWith(respond(req, home + page, false));
   } else if (
     path === "" ||

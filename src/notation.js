@@ -200,6 +200,7 @@ export async function displaySheet(score, t, force = false) {
       newSystemFromXML: false,
       newPageFromXML: false,
     });
+    om.EngravingRules.RepetitionAllowFirstMeasureBeginningRepeatBarline = true;
     await om.load(score.doc ? score.doc.cloneNode(true) : generated(score));
     if (token !== id || el("sheet").hidden) return;
     om.Zoom = zoom;
@@ -303,7 +304,7 @@ export function setupSheet(getScore, getTime, seek) {
       (a, b) => (!a || Math.abs(x - b.x) < Math.abs(x - a.x) ? b : a),
       null,
     );
-    const seconds = loaded.seconds(n?.q ?? loaded.bars[m.i].q);
+    const seconds = loaded.seconds(n?.q ?? loaded.bars[m.i].q, getTime());
     if (Number.isFinite(seconds)) seek(seconds);
   };
   for (const [id, change] of [

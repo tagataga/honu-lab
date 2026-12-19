@@ -63,7 +63,7 @@ start.stdout.once("data", async () => {
     await p.waitForTimeout(550);
     await p.click("#play");
     await p.click("#fold");
-    assert(await p.isVisible("#paperView iframe"));
+    await p.waitForSelector("#pdfSheets canvas");
     await p.setInputFiles("#file", "setup/chula.png");
     await p.click("#convert");
     await p.click("#startOmr");
