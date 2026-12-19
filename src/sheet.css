@@ -117,14 +117,11 @@
 #sheetScroll {
   overflow: auto;
   position: relative;
-  height: clamp(285px, calc(100dvh - 480px), 68vh);
+  height: max(210px, var(--available));
   background: #fcfaf5;
   color: #181824;
   scrollbar-color: #b1aebb #e9e7ec;
   scrollbar-width: thin;
-}
-.scoring:has(#paper:not([hidden])) #sheetScroll {
-  height: clamp(265px, calc(100dvh - 530px), 64vh);
 }
 #sheetMessage {
   position: absolute;
@@ -259,10 +256,6 @@
   .reading h1 {
     font-size: 18px;
   }
-  .scoring #sheetScroll,
-  .scoring:has(#paper:not([hidden])) #sheetScroll {
-    height: clamp(285px, calc(100dvh - 425px), 70vh);
-  }
 }
 @media (max-width: 510px) {
   .hero:not(.scoring .hero):not(.reading .hero) {
@@ -297,6 +290,47 @@
   }
   .paperbar > svg {
     display: none;
+  }
+}
+/* Keep the transport within reach on short landscape and split-screen windows. */
+@media (max-height: 700px) {
+  :root {
+    --gap: 8px;
+    scroll-padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+  .bar {
+    height: 50px;
+  }
+  #player {
+    padding-block: 6px 8px;
+    box-shadow: 0 12px 0 var(--bg), 0 -5px 16px #10111570;
+  }
+  .transport {
+    margin-top: 3px;
+  }
+  #midiScore {
+    margin-bottom: 8px;
+    padding-block: 4px;
+  }
+}
+@media (max-height: 540px) and (min-width: 511px) {
+  body:is(.scoring, .reading) .hero,
+  main .hero,
+  body:not(.scoring, .reading):has(#mix:not([data-density="normal"])) .hero {
+    height: 62px;
+    margin-block: 6px;
+  }
+  #author {
+    display: none;
+  }
+  .hero h1 {
+    font-size: 18px;
+  }
+  body .hero .meta {
+    margin-top: 3px;
+  }
+  #modes {
+    bottom: 10px;
   }
 }
 .keyRow{margin:12px 0}

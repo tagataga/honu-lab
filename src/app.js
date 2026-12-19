@@ -1148,6 +1148,23 @@ setupLanguage(() => {
   converter.refreshLabels();
 });
 load(example(0));
+// The footer stays in normal flow even when the player sticks to the viewport.
+// Measure only the space outside the active scroller, including wrapped tools.
+const footer = document.querySelector("main > footer");
+function fitPlayer() {
+  const view = !$("mix").hidden
+    ? $("tracks")
+    : !$("sheet").hidden
+      ? $("sheetScroll")
+      : $("paperView");
+  const reserved = footer.offsetTop - view.offsetHeight;
+  footer.parentElement.style.setProperty("--reserved", reserved + "px");
+}
+const controlsObserver = new ResizeObserver(fitPlayer);
+for (const item of document.querySelectorAll(
+  "header, .hero, .paperbar, #pdfTools, #quick, #midiScore, .scoreTools, .mixTools, .heading, #player",
+)) controlsObserver.observe(item, { box: "border-box" });
+window.addEventListener("resize", fitPlayer);
 new ResizeObserver(size).observe($("mix"));
 frame();
 

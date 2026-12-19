@@ -112,6 +112,9 @@ a {
   width: min(91%, 1320px);
   margin: auto;
 }
+main {
+  --available: calc(100dvh - var(--reserved, 450px) - env(safe-area-inset-bottom));
+}
 header {
   border-bottom: 1px solid #292a31;
   background: #141519;
@@ -300,7 +303,7 @@ h1 {
   color: white;
 }
 #tracks {
-  max-height: calc(var(--row) * 5.3);
+  max-height: min(calc(var(--row) * 5.3), max(160px, var(--available)));
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: #474856 transparent;
@@ -524,7 +527,9 @@ input[type="range"]:hover::-webkit-slider-thumb {
 #player {
   padding: 19px 29px 21px;
   overflow: visible;
-  position: relative;
+  position: sticky;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  z-index: 4;
   background: #1d1e25;
 }
 #progress {
@@ -701,6 +706,7 @@ kbd {
 #speed + #speeds {
   bottom: calc(100% + 12px);
   top: auto;
+  max-height: calc(100dvh - 110px - env(safe-area-inset-bottom));
 }
 .tempoRow {
   display: flex;
@@ -847,7 +853,8 @@ h2 {
 #toast {
   position: fixed;
   z-index: 50;
-  bottom: 28px;
+  top: calc(10px + env(safe-area-inset-top));
+  pointer-events: none;
   left: 50%;
   transform: translateX(-50%);
   max-width: 92vw;
@@ -936,6 +943,17 @@ body:not(.reading) #pdfTools {display:none}
 #pdfSheets.zoom {width:180%}
 #pdfSheets.zoom canvas {cursor:zoom-out}
 @media (min-width: 761px) {
+  .reading #paper:has(#pdfTools:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #pdfTools {
+    padding: 0 12px 0 0;
+  }
+  #paperView,
+  #quick {
+    grid-column: 1 / -1;
+  }
   :root {
     --row: clamp(80px, 10.9vh, 122px);
     --gap: clamp(14px, 2vh, 24px);
@@ -1424,7 +1442,7 @@ body:not(.reading) #pdfTools {display:none}
   border-radius: 9px;
 }
 .reading #paperView {
-  height: clamp(285px, calc(100dvh - 450px), 78vh);
+  height: max(210px, var(--available));
   max-height: none;
 }
 .reading #paperView img {
@@ -1446,9 +1464,6 @@ body:not(.reading) #pdfTools {display:none}
   }
   .paperbar #fold {
     padding-inline: 7px;
-  }
-  .reading #paperView {
-    height: clamp(240px, calc(100dvh - 395px), 74vh);
   }
 }
 
@@ -1520,7 +1535,7 @@ body:not(.reading) #pdfTools {display:none}
   color: var(--muted);
 }
 #mix:is([data-density="compact"], [data-density="grid"]) #tracks {
-  max-height: clamp(310px, 54dvh, 820px);
+  max-height: max(160px, var(--available));
   --row: 56px;
 }
 #mix:is([data-density="compact"], [data-density="grid"]) .name {
@@ -1562,6 +1577,11 @@ body:is(.scoring, .reading) #quick {
   grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
   max-height: min(24dvh, 166px);
   overscroll-behavior: contain;
+}
+@media (max-height: 950px), (max-width: 760px) {
+  body:is(.scoring, .reading) #quick {
+    max-height: 80px;
+  }
 }
 #quick > div,
 #quick span {
@@ -1657,7 +1677,7 @@ body {
 }
 #loading {
   position: fixed;
-  bottom: calc(10px + env(safe-area-inset-bottom));
+  top: calc(66px + env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   padding: 6px 14px;
@@ -1776,7 +1796,6 @@ body {
   }
   #mix:is([data-density="compact"], [data-density="grid"]) #tracks {
     --row: 50px;
-    max-height: clamp(270px, calc(100dvh - 435px), 850px);
   }
   #mix[data-density="compact"] .sectionBar {
     padding-block: 1px;
