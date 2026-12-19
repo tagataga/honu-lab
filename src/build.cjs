@@ -45,6 +45,7 @@ function page(web, packs = {}, media = "") {
     target: "es2022",
     charset: "utf8",
     define: {
+      __PROCESSOR__: JSON.stringify(read("ensemble-processor.js")),
       __DRIVE__: JSON.stringify(drive),
       __SITE__: String(web),
       __PACKS__: JSON.stringify(packs),

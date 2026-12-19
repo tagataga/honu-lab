@@ -1,6 +1,5 @@
 import { driveButton } from "./drive.js";
 import { setupMedia } from "./media.js";
-import { prepareSounds } from "./packs.js";
 import { remember, save, restore, historyList } from "./history.js";
 import { mixer } from "./mixer.js";
 import { tr, bindTranslations, setupLanguage } from "./i18n.js";
@@ -36,6 +35,7 @@ import {
 } from "lucide";
 import { example, demos, tones, readScore, locate } from "./scores.js";
 import { Player } from "./audio.js";
+import { readReference, referenceView } from "./reference.js";
 import {
   setupSheet,
   invalidateSheet,
@@ -206,6 +206,8 @@ function instrument(key) {
 }
 function load(data, record) {
   closeMenus();
+  if (score?.reference && !score.reference.sheet) removePaper();
+  referenceVersion++;
   invalidateSheet();
   score = data;
   player.load(score);
@@ -216,10 +218,13 @@ function load(data, record) {
   $("grouped").checked = score.parts.length >= 8;
   $("filter").value = "all";
   $("search").value = "";
-  prepareSounds(score.parts);
+  player.prepareSounds();
   renderScore();
+  if (score.reference && !score.reference.sheet)
+    showPaper(score.reference.file, true);
 }
 function renderScore() {
+  refreshReference();
   const demo = score.id !== undefined;
   const title = demo ? tr(score.title) : score.title;
   player.metadata?.(title, demo ? tr(score.composer) : score.composer);
@@ -395,7 +400,7 @@ function chooseTone(p) {
       (btn) =>
         (btn.onclick = () => {
           player.restart(() => (p.tone = btn.dataset.key));
-          prepareSounds(score.parts);
+          player.prepareSounds();
           close();
           sync();
         }),
@@ -430,7 +435,7 @@ $("reset").onclick = () => {
     player.loop = null;
     player.reset();
   });
-  prepareSounds(score.parts);
+  player.prepareSounds();
   syncRate();
   sync();
   tell("已重置混音、速度和循环");
@@ -481,6 +486,7 @@ function newPage(page) {
     r.notes = notes;
     r.lit = "";
     r.dirty = true;
+    if ($("mix").hidden) continue;
     let scale = Math.min(2, devicePixelRatio || 1);
     r.h = canvas.clientHeight;
     canvas.width = Math.round(view.w * scale);
@@ -501,7 +507,7 @@ function paint(r, t) {
   r.lit = lit;
   r.badge.classList.toggle("active", !!lit);
   r.quick.classList.toggle("active", !!lit);
-  if (!h) return;
+  if (!h || $("mix").hidden) return;
   c.clearRect(0, 0, w, h);
   for (let bar of bars) {
     const left = x(bar.q),
@@ -596,7 +602,7 @@ document.addEventListener("visibilitychange", () => {
     frame();
   }
 });
-window.addEventListener("online", () => prepareSounds(score.parts));
+window.addEventListener("online", () => player.prepareSounds());
 $("mix").addEventListener("click", (e) => {
   let el = e.target.closest(".seekable");
   if (el) {
@@ -821,7 +827,103 @@ document.addEventListener("keydown", (e) => {
     player.seek(0);
   }
 });
+let referenceVersion = 0;
+const notationScore = () => score.reference?.view || score;
+const referenceError = () =>
+  tell("无法关联乐谱，请选择 MusicXML、MXL、PDF 或图片。");
+function refreshReference() {
+  $("midiScore").hidden = score.kind !== "MIDI";
+  if (score.kind !== "MIDI") return;
+  const ref = score.reference;
+  $("detach").hidden = !ref;
+  $("alignment").hidden = !ref?.sheet;
+  const hint = tr(
+    "关联的乐谱仅保存在本机。正偏移跳过 MIDI 开头的小节，负偏移跳过谱面开头的小节。",
+  );
+  $("attach").title = $("alignment").title = hint;
+  const name = ref?.file.name || "MusicXML · MXL · PDF · PNG · JPG · WebP";
+  show("referenceName", name);
+  $("referenceName").title = name;
+  if (ref?.sheet) {
+    $("offset").min = 1 - ref.sheet.bars.length;
+    $("offset").max = score.bars.length - 1;
+    $("offset").value = ref.offset;
+    ref.view ??= referenceView(score, ref);
+  }
+}
+function alignLabel() {
+  const offset = score.reference.offset;
+  show(
+    "sheetType",
+    tr(
+      offset < 0
+        ? "MIDI 第 1 小节对应谱面第 {n} 小节"
+        : "谱面第 1 小节对应 MIDI 第 {n} 小节",
+      { n: 1 + Math.abs(offset) },
+    ),
+  );
+}
+$("offset").onchange = () => {
+  const input = $("offset");
+  if (!input.validity.valid || !Number.isInteger(input.valueAsNumber)) {
+    input.value = score.reference.offset;
+    return;
+  }
+  score.reference.offset = input.valueAsNumber;
+  if ($("sheet").hidden) switchMode("staff");
+  else {
+    alignLabel();
+    follow(player.time, true);
+  }
+  persist();
+};
+$("offset").onkeydown = (e) => {
+  if (e.key === "Enter") e.target.blur();
+};
+$("attach").onclick = () => $("referenceFile").click();
+$("referenceFile").onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file || score.kind !== "MIDI") return;
+  const version = ++referenceVersion;
+  try {
+    const ref = await readReference(file);
+    if (version !== referenceVersion) return;
+    const previous = score.reference;
+    removePaper();
+    invalidateSheet();
+    score.reference = ref;
+    refreshReference();
+    if (ref.sheet) {
+      const rendered = await switchMode("staff");
+      if (version !== referenceVersion) return;
+      if (rendered === false) {
+        score.reference = previous;
+        refreshReference();
+        invalidateSheet();
+        if (previous?.sheet) switchMode("staff");
+        else if (previous) showPaper(previous.file, true);
+        else switchMode("roll");
+        tell("这份谱面无法排版。请切换到音符图，或重新导出 MusicXML。");
+      }
+    } else showPaper(file, true);
+    persist();
+  } catch {
+    if (version === referenceVersion) referenceError();
+  }
+};
+$("detach").onclick = () => {
+  referenceVersion++;
+  if (!score.reference.sheet) removePaper();
+  delete score.reference;
+  invalidateSheet();
+  refreshReference();
+  switchMode("roll");
+  persist();
+};
 function switchMode(mode) {
+  if (mode === "staff" && score.reference && !score.reference.sheet)
+    mode = "paper";
   const staff = mode === "staff",
     paper = mode === "paper";
   document.body.classList.toggle("reading", paper);
@@ -829,23 +931,29 @@ function switchMode(mode) {
   $("sheet").hidden = !staff;
   $("mix").hidden = staff || paper;
   $("paperView").hidden = !paper;
-  pressed($("staffBtn"), staff);
+  pressed(
+    $("staffBtn"),
+    staff || (paper && !!score.reference && !score.reference.sheet),
+  );
   pressed($("rollBtn"), !staff && !paper);
   show("fold", tr(paper ? "混音台" : "查看原谱"));
   $(staff ? "sheet" : "paper").append($("quick"));
+  let layout;
   if (staff) {
     show(
       "sheetType",
       tr(score.kind === "MIDI" ? "MIDI 近似记谱" : "点击音符跳转"),
     );
-    displaySheet(score, player.time);
+    if (score.reference?.sheet) alignLabel();
+    layout = displaySheet(notationScore(), player.time);
   }
   size();
+  return layout;
 }
 $("staffBtn").onclick = () => switchMode("staff");
 $("rollBtn").onclick = () => switchMode("roll");
 setupSheet(
-  () => score,
+  notationScore,
   () => player.time,
   (t) => player.seek(t),
 );
@@ -891,6 +999,7 @@ $("help").onclick = () => {
     "使用帮助",
     "<p><strong>试听和混音</strong></p><p>点击乐器图标即可单独试听，点声部名可换音色。用 S 选中一个或多个独奏声部，M 单独静音。重置可恢复全部声部。</p><p><strong>定位与排练</strong></p><p>点击音符区跳转，点击标尺回到该小节开头。用空格播放或暂停，方向键切换小节，Home 回到开头。循环按钮可设置起止小节。</p><p><strong>导入范围</strong></p><p>按谱面顺序演奏 MusicXML（partwise），按乐器和谱表拆分，反复记号、装饰音等可能省略。MIDI 0/1 按音轨和通道等拆分。音色采用近似匹配，可手动调整。</p>" +
       guide +
+      "<p><strong>关联乐谱</strong></p><p>打开 MIDI 后，可关联 MusicXML 或 MXL 并按小节跟随播放。PDF 和图片需手动翻页。</p><small>关联的乐谱仅保存在本机。正偏移跳过 MIDI 开头的小节，负偏移跳过谱面开头的小节。</small>" +
       (__SITE__
         ? "<p>在浏览器菜单中选择安装应用，或在 Safari 的分享菜单中选择添加到主屏幕。联网打开过的乐谱音色可离线使用。</p>"
         : "") +
@@ -905,8 +1014,36 @@ function removePaper() {
   if (paperURL) URL.revokeObjectURL(paperURL);
   paperURL = null;
 }
-$("closePaper").onclick = removePaper;
+$("closePaper").onclick = () => {
+  if (score.reference && !score.reference.sheet) $("detach").click();
+  else removePaper();
+};
 $("fold").onclick = () => switchMode($("paperView").hidden ? "paper" : "roll");
+function showPaper(file, linked = false) {
+  const pdf = /\.pdf$/i.test(file.name);
+  removePaper();
+  const node = document.createElement(pdf ? "iframe" : "img");
+  if (!pdf) node.onclick = () => node.classList.toggle("zoom");
+  node.title = tr("对照谱");
+  node.onerror = () => {
+    if (!node.isConnected) return;
+    $("closePaper").click();
+    tell("无法显示这张图片。");
+  };
+  paperURL = URL.createObjectURL(
+    pdf ? file.slice(0, file.size, "application/pdf") : file,
+  );
+  node.src = paperURL;
+  $("paperView").append(node);
+  $("paper").hidden = false;
+  converter.setFile(linked ? null : file);
+  $("convert").hidden = linked;
+  switchMode("paper");
+  show(
+    "paperName",
+    tr(linked ? "仅对照，需手动翻页" : "对照谱") + " · " + file.name,
+  );
+}
 async function openFile(file, source) {
   if (!file) return;
   closeMenus();
@@ -916,29 +1053,29 @@ async function openFile(file, source) {
       const pdf = /\.pdf$/i.test(file.name);
       if (pdf && (await file.slice(0, 5).text()) !== "%PDF-")
         throw Error("无法识别该 PDF 文件。");
-      removePaper();
-      const node = document.createElement(pdf ? "iframe" : "img");
-      if (!pdf) node.onclick = () => node.classList.toggle("zoom");
-      node.title = tr("对照谱");
-      node.onerror = () => {
+      if (score.reference && !score.reference.sheet) {
         removePaper();
-        tell("无法显示这张图片。");
-      };
-      paperURL = URL.createObjectURL(
-        pdf ? file.slice(0, file.size, "application/pdf") : file,
-      );
-      node.src = paperURL;
-      $("paperView").append(node);
-      $("paper").hidden = false;
-      converter.setFile(file);
-      switchMode("paper");
+        delete score.reference;
+        refreshReference();
+      }
+      showPaper(file);
       void record(file, null, source);
-      show("paperName", tr("对照谱") + " · " + file.name);
       tell("已显示原谱。点击「识谱转换」生成可播放的声部。");
       return;
     }
     const result = await readScore(file);
-    load(result, await record(file, result, source));
+    const entry = await record(file, result, source);
+    const saved = entry?.settings?.reference;
+    if (result.kind === "MIDI" && saved) {
+      try {
+        result.reference = await readReference(saved.file, saved.offset);
+      } catch {
+        load(result, entry);
+        referenceError();
+        return;
+      }
+    }
+    load(result, entry);
     tell(tr("已导入 {n} 个声部", { n: score.parts.length }));
   } catch (err) {
     modal(

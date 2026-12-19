@@ -1,5 +1,6 @@
 import { createClock } from "./media.js";
-import { getSample } from "./packs.js";
+import { createEnsemble } from "./ensemble.js";
+import { getSample, prepareSounds } from "./packs.js";
 const seats = {
   violin: -0.58,
   viola: 0.09,
@@ -62,6 +63,18 @@ export class Player {
     if (this.ctx) return;
     const c = (this.ctx = new AudioContext()),
       comp = c.createDynamicsCompressor();
+    if (c.audioWorklet && typeof AudioWorkletNode !== "undefined") {
+      this.loadingEngine = createEnsemble(c, panFor, () => this.fallback(c))
+        .then((engine) => {
+          if (this.ctx !== c) {
+            engine.dispose();
+            return;
+          }
+          this.engine = engine;
+          this.loadingEngine = null;
+        })
+        .catch(() => this.fallback(c));
+    }
     comp.threshold.value = -12;
     comp.ratio.value = 5;
     comp.knee.value = 12;
@@ -88,6 +101,31 @@ export class Player {
     let arr = this.noise.getChannelData(0);
     for (let i = 0; i < arr.length; i++) arr[i] = Math.random() * 2 - 1;
   }
+  fallback(ctx) {
+    if (ctx !== this.ctx) return;
+    const resume = this.playing;
+    this.pause();
+    this.engine?.dispose();
+    this.engine = this.loadingEngine = null;
+    if (resume) this.play();
+  }
+  async prepareSounds() {
+    const score = this.score;
+    const ready = await prepareSounds(score.parts);
+    if (!ready || score !== this.score || !this.engine) return;
+    this.engine.invalidate();
+    if (this.playing) {
+      try {
+        this.engine.prepare(score);
+        this.pos = this.time;
+        this.anchor = this.ctx.currentTime;
+        this.mix();
+        this.engine.play(this);
+      } catch {
+        this.fallback(this.ctx);
+      }
+    }
+  }
   get time() {
     return this.playing ? this.timeAt(this.ctx.currentTime) : this.pos;
   }
@@ -113,6 +151,27 @@ export class Player {
     });
     this.bus.connect(this.out);
     this.bus.connect(this.room);
+    if (this.loadingEngine || this.engine) {
+      this.playing = true;
+      this.anchor = Infinity;
+      this.stopClock = createClock(this, true);
+      this.state?.();
+      const start = () => {
+        if (!this.playing || this.bus !== bus || !this.engine) return;
+        try {
+          this.engine.prepare(this.score);
+          this.engine.node.connect(bus);
+          this.mix();
+          this.anchor = c.currentTime + 0.035;
+          this.engine.play(this);
+        } catch {
+          this.fallback(c);
+        }
+      };
+      if (this.loadingEngine) this.loadingEngine.then(start);
+      else start();
+      return;
+    }
     this.tickBus = c.createGain();
     this.tickBus.connect(this.bus);
     this.channels = this.score.parts.map((p, i) => {
@@ -145,6 +204,10 @@ export class Player {
     this.stopClock?.();
     this.state?.();
     let old = this.bus;
+    if (this.engine) {
+      this.engine.pause();
+      this.engine.node.disconnect();
+    }
     old.gain.setTargetAtTime(0, this.ctx.currentTime, 0.004);
     for (const source of this.running.keys())
       source.stop(this.ctx.currentTime + 0.032);
@@ -154,6 +217,8 @@ export class Player {
     // A pending resume may never settle. Keep the position and let the
     // next user gesture create a new context.
     this.pause();
+    this.engine?.dispose();
+    this.engine = this.loadingEngine = null;
     this.ctx.close().catch(() => {});
     this.ctx = null;
     this.onAudioStall?.();
@@ -177,6 +242,15 @@ export class Player {
   }
   setRate(rate) {
     if (!Number.isFinite(rate) || rate <= 0 || rate === this.rate) return;
+    if (this.playing && (this.engine || this.loadingEngine)) {
+      const now = this.ctx.currentTime;
+      this.pos = this.timeAt(now);
+      this.anchor = Math.max(this.anchor, now);
+      this.rate = rate;
+      this.engine?.rate(this);
+      this.position?.(true);
+      return;
+    }
     if (!this.playing || this.ctx.currentTime < this.anchor) {
       this.restart(() => (this.rate = rate));
       this.position?.(true);
@@ -212,7 +286,7 @@ export class Player {
     let solo = this.score.parts.some((p) => p.solo);
     this.score.parts.forEach((p, i) => {
       p.on = !p.mute && (!solo || p.solo);
-      if (this.playing)
+      if (this.playing && !this.engine && !this.loadingEngine)
         this.channels[i].gain.gain.setTargetAtTime(
           p.on ? p.vol : 0,
           this.ctx.currentTime,
@@ -220,7 +294,13 @@ export class Player {
         );
     });
     if (this.playing) {
-      this.tickBus.gain.setTargetAtTime(+this.met, this.ctx.currentTime, 0.006);
+      if (this.engine) this.engine.mix(this);
+      else if (!this.loadingEngine)
+        this.tickBus.gain.setTargetAtTime(
+          +this.met,
+          this.ctx.currentTime,
+          0.006,
+        );
       this.out.gain.setTargetAtTime(this.master, this.ctx.currentTime, 0.006);
     }
   }
@@ -231,6 +311,7 @@ export class Player {
       this.pause();
       return;
     }
+    if (this.engine || this.loadingEngine) return;
     // Schedule both sides of a loop boundary against the same audio clock.
     const horizon = this.ctx.currentTime + (document.hidden ? 1.9 : 0.18);
     while (this.cursorTime < horizon) {
@@ -402,7 +483,10 @@ export class Player {
       const decay = plucked
         ? Math.exp(-(end - at) * (tone === "piano" ? 0.45 : 1.6))
         : 0.92;
-      g.gain.exponentialRampToValueAtTime(Math.max(0.00001, level * decay), end);
+      g.gain.exponentialRampToValueAtTime(
+        Math.max(0.00001, level * decay),
+        end,
+      );
       g.gain.setTargetAtTime(0, end, release / 4);
       s.stop(end + release + 0.005);
     };

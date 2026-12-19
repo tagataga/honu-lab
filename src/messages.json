@@ -291,6 +291,33 @@
     "ja": "原譜を見る",
     "en": "Original"
   },
+  "关联乐谱": { "ja": "楽譜を関連付ける", "en": "Link score" },
+  "打开 MIDI 后，可关联 MusicXML 或 MXL 并按小节跟随播放。PDF 和图片需手动翻页。": {
+    "ja": "MIDI を開いた後、MusicXML または MXL を関連付けると、小節ごとに再生位置を追えます。PDF と画像のページ送りは手動です。",
+    "en": "Open a MIDI file and link MusicXML or MXL to follow playback by bar. Turn pages manually for PDFs and images."
+  },
+  "解除关联": { "ja": "関連付けを解除", "en": "Unlink" },
+  "小节偏移": { "ja": "小節のずれ", "en": "Bar offset" },
+  "谱面第 1 小节对应 MIDI 第 {n} 小节": {
+    "ja": "楽譜の第1小節 ＝ MIDI の第{n}小節",
+    "en": "Score bar 1 = MIDI bar {n}"
+  },
+  "MIDI 第 1 小节对应谱面第 {n} 小节": {
+    "ja": "MIDI の第1小節 ＝ 楽譜の第{n}小節",
+    "en": "MIDI bar 1 = score bar {n}"
+  },
+  "无法关联乐谱，请选择 MusicXML、MXL、PDF 或图片。": {
+    "ja": "関連付けできません。MusicXML、MXL、PDF または画像を選択してください。",
+    "en": "Could not link the score. Choose MusicXML, MXL, PDF or an image."
+  },
+  "仅对照，需手动翻页": {
+    "ja": "参照用・手動でページを移動",
+    "en": "Reference only · Turn pages manually"
+  },
+  "关联的乐谱仅保存在本机。正偏移跳过 MIDI 开头的小节，负偏移跳过谱面开头的小节。": {
+    "ja": "関連付けた楽譜はこの端末にのみ保存されます。正の値で MIDI、負の値で楽譜の冒頭の小節を飛ばします。",
+    "en": "Linked scores stay on this device. Positive offsets skip leading MIDI bars. Negative offsets skip leading score bars."
+  },
   "MIDI 近似记谱": {
     "ja": "MIDI からの簡易採譜",
     "en": "Approximate MIDI notation"

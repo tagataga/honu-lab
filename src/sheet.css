@@ -57,6 +57,38 @@
 .scoring #paper {
   margin-bottom: 10px;
 }
+#midiScore {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: #1d1d27;
+  font-size: 13px;
+  color: #c1c0d2;
+}
+#midiScore button {
+  color: var(--purple);
+  min-height: 32px;
+}
+#referenceName {
+  min-width: 0;
+  flex: 1 1 145px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#offset {
+  margin-left: 6px;
+  width: 68px;
+  padding: 5px;
+  color: white;
+  background: #101115;
+  border: 1px solid #494956;
+  border-radius: 6px;
+}
 #sheet {
   overflow: hidden;
 }
@@ -75,6 +107,8 @@
   font-size: 17px;
 }
 #sheetType {
+  min-width: 0;
+  line-height: 1.25;
   color: #acacbe;
   margin-right: auto;
 }

@@ -41,13 +41,22 @@ function watchPlayback(player, lastTick) {
     } else if (stalled === 42) player.resetAudio();
   }, 60);
 }
-export function createClock(player) {
+export function createClock(player, autonomous = false) {
   let last = performance.now();
   const tick = () => {
     last = performance.now();
     player.schedule();
   };
   const monitor = ios ? watchPlayback(player, () => last) : null;
+  // The audio thread owns transport. This timer only mirrors position/end
+  // to the UI and Media Session; suspending it cannot drop notes.
+  if (autonomous) {
+    const status = setInterval(tick, 60);
+    return () => {
+      clearInterval(status);
+      clearInterval(monitor);
+    };
+  }
   let worker, interval;
   const fallback = () => {
     worker?.terminate();

@@ -77,6 +77,10 @@ export function save(player) {
   const id = player.score.historyId;
   if (!id) return;
   const state = {
+    reference: player.score.reference && {
+      file: player.score.reference.file,
+      offset: player.score.reference.offset,
+    },
     rate: player.rate,
     loop: player.loop,
     parts: player.score.parts.map(({ tone, vol, mute, solo }) => ({

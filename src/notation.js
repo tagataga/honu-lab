@@ -154,7 +154,9 @@ let token = 0,
   om,
   measures = [],
   zoom = innerWidth < 650 ? 0.66 : 0.78,
-  prev = -1;
+  prev = -1,
+  layoutWidth = 0,
+  playbackTime;
 export function invalidateSheet() {
   token++;
   loaded = null;
@@ -180,7 +182,7 @@ export async function displaySheet(score, t, force = false) {
   measures = [];
   prev = -1;
   await new Promise((resolve) => requestAnimationFrame(resolve));
-  if (token !== id) return;
+  if (token !== id || el("sheet").hidden) return;
   try {
     om = new OpenSheetMusicDisplay(holder, {
       autoResize: false,
@@ -199,9 +201,11 @@ export async function displaySheet(score, t, force = false) {
       newPageFromXML: false,
     });
     await om.load(score.doc ? score.doc.cloneNode(true) : generated(score));
-    if (token !== id) return;
+    if (token !== id || el("sheet").hidden) return;
     om.Zoom = zoom;
     om.render();
+    // Compare against the final viewport, including any vertical scrollbar.
+    layoutWidth = el("sheetScroll").clientWidth;
     const unit = 10 * zoom;
     measures = om.GraphicSheet.MeasureList.map((staffs, i) => {
       let ms = staffs.filter(Boolean);
@@ -229,7 +233,7 @@ export async function displaySheet(score, t, force = false) {
     if (!measures.some(Boolean)) throw Error("Empty staff");
     message.hidden = true;
     loaded = score;
-    follow(t, true);
+    follow(playbackTime(), true);
   } catch (error) {
     if (token !== id) return;
     console.warn("五线谱排版失败", error.message);
@@ -239,6 +243,7 @@ export async function displaySheet(score, t, force = false) {
     );
     measures = [];
     target.replaceChildren();
+    return false;
   }
 }
 export function follow(t, force = false) {
@@ -246,7 +251,11 @@ export function follow(t, force = false) {
   const q = loaded.beats(t),
     i = locate(loaded.bars, q + 0.00001, "q"),
     m = measures[i];
-  if (!m) return;
+  if (!m || !Number.isFinite(q)) {
+    el("barGlow").hidden = el("beatLine").hidden = true;
+    prev = -1;
+    return;
+  }
   const mark = el("barGlow"),
     beat = el("beatLine"),
     scroller = el("sheetScroll");
@@ -280,6 +289,7 @@ export function follow(t, force = false) {
   beat.style.left = (entry?.x ?? m.x + 6) + "px";
 }
 export function setupSheet(getScore, getTime, seek) {
+  playbackTime = getTime;
   el("notation").onclick = (e) => {
     if (!loaded) return;
     const b = el("notation").getBoundingClientRect(),
@@ -293,7 +303,8 @@ export function setupSheet(getScore, getTime, seek) {
       (a, b) => (!a || Math.abs(x - b.x) < Math.abs(x - a.x) ? b : a),
       null,
     );
-    seek(loaded.seconds(n?.q ?? loaded.bars[m.i].q));
+    const seconds = loaded.seconds(n?.q ?? loaded.bars[m.i].q);
+    if (Number.isFinite(seconds)) seek(seconds);
   };
   for (const [id, change] of [
     ["zoomIn", 0.1],
@@ -304,18 +315,18 @@ export function setupSheet(getScore, getTime, seek) {
       displaySheet(getScore(), getTime(), true);
     };
   }
-  let lastWidth = 0,
-    timer;
-  new ResizeObserver((entries) => {
-    const w = entries[0].contentRect.width;
-    if (w > 0 && w !== lastWidth) {
-      lastWidth = w;
-      if (loaded) {
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          if (!el("sheet").hidden) displaySheet(getScore(), getTime(), true);
-        }, 180);
-      }
-    }
+  let timer;
+  new ResizeObserver(() => {
+    clearTimeout(timer);
+    if (!loaded || el("sheet").hidden) return;
+    if (el("sheetScroll").clientWidth !== layoutWidth)
+      timer = setTimeout(() => {
+        if (
+          loaded &&
+          !el("sheet").hidden &&
+          el("sheetScroll").clientWidth !== layoutWidth
+        )
+          displaySheet(getScore(), getTime(), true);
+      }, 180);
   }).observe(el("sheetScroll"));
 }

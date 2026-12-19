@@ -48,6 +48,8 @@ const server = http.createServer((req, res) => {
     p.setDefaultTimeout(10000);
     p.on("pageerror", (e) => errors.push(e.message));
     await p.addInitScript(() => {
+      // Exercise the compatibility path explicitly, including offline reload.
+      window.AudioWorkletNode = undefined;
       window.actions = {};
       navigator.mediaSession.setActionHandler = (key, fn) =>
         (actions[key] = fn);
@@ -221,6 +223,7 @@ const server = http.createServer((req, res) => {
       ipad.setDefaultTimeout(7000);
       ipad.on("pageerror", (e) => errors.push(e.message));
       await ipad.addInitScript((standalone) => {
+        window.AudioWorkletNode = undefined;
         Object.defineProperties(navigator, {
           platform: { value: "MacIntel" },
           maxTouchPoints: { value: 5 },
@@ -300,6 +303,7 @@ const server = http.createServer((req, res) => {
       await ipad.close();
     }
     console.log("Simulated iPad Safari and Home Screen audio recovery passed");
+    await require("./ensemble-test.cjs")(b, p.url());
     assert.deepEqual(errors, []);
     console.log(
       "PWA cache, offline shell, audio samples and Media Session passed",

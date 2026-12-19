@@ -41,6 +41,13 @@
 <div id="paperView"></div>
 <div id="quick"></div>
 </section>
+<section id="midiScore" hidden>
+<button id="attach" type="button"><i data-i="FileUp" data-size="16"></i><span>关联乐谱</span></button>
+<input hidden id="referenceFile" type="file" accept=".musicxml,.xml,.mxl,.pdf,.png,.jpg,.jpeg,.webp">
+<span id="referenceName"></span>
+<label id="alignment" hidden><span>小节偏移</span><input id="offset" type="number" step="1" value="0"></label>
+<button id="detach" hidden>解除关联</button>
+</section>
 <section class="card" id="sheet" hidden>
 <div class="scoreTools"><strong id="sheetTitle">五线谱</strong><small id="sheetType"></small><button id="zoomOut" aria-label="缩小五线谱">−</button><button id="zoomIn" aria-label="放大五线谱">＋</button></div>
 <div id="sheetScroll"><div id="sheetMessage">正在排版五线谱…</div><div id="notation"></div><div id="barGlow" hidden></div><div id="beatLine" hidden></div></div>

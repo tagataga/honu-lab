@@ -76,6 +76,7 @@ export async function prepareSounds(parts) {
       }
     }),
   );
+  return version === generation && done > 0;
 }
 export function getSample(p, n) {
   const id = program(p);

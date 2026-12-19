@@ -73,6 +73,11 @@ const midi = writeMidi({
     await p.addInitScript(() => {
       const start = AudioBufferSourceNode.prototype.start;
       window.starts = 0;
+      const post = MessagePort.prototype.postMessage;
+      MessagePort.prototype.postMessage = function (message, ...args) {
+        if (message?.type === "play" && "anchor" in message) window.starts++;
+        return post.call(this, message, ...args);
+      };
       AudioBufferSourceNode.prototype.start = function (...args) {
         window.starts++;
         return start.apply(this, args);
@@ -232,6 +237,54 @@ const midi = writeMidi({
     await upload("demo.mid", midi);
     assert.equal(await txt("#parts"), "2 个声部");
     assert.equal(await txt("#total"), "00:04");
+    const attach = (name,data)=>p.setInputFiles("#referenceFile",{
+      name,mimeType:"application/octet-stream",buffer:Buffer.from(data)
+    });
+    await click("#play");
+    // A printable part with a different meter and tempo from the MIDI.
+    const printed = '<score-partwise version="4.0"><part-list><score-part id="P"><part-name>Flute</part-name></score-part></part-list><part id="P"><measure number="1"><attributes><divisions>1</divisions><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><sound tempo="80"/>' +
+      note("C",1)+note("E",1)+note("G",1)+'</measure><measure number="2">'+note("F",3)+'</measure></part></score-partwise>';
+    await attach("original.mxl",zipSync({"score.musicxml":strToU8(printed)}));
+    await p.waitForSelector("#barGlow");
+    assert.equal(await txt("#referenceName"),"original.mxl");
+    assert.equal(await txt("#parts"),"2 个声部");
+    assert.equal(await txt("#title"),"demo");
+    assert.equal(await txt("#tempo"),"120 BPM");
+    assert.equal(await p.getAttribute("#play","aria-label"),"暂停");
+    await click("#play");
+    await p.fill("#offset","1");
+    await p.press("#offset","Tab");
+    assert(await p.isHidden("#barGlow"));
+    await click("#next");
+    await p.waitForSelector("#barGlow");
+    assert.equal(await p.getAttribute("#barGlow","data-bar"),"1");
+    await attach("unprintable.mxl",mxl);
+    await p.waitForFunction(()=>document.querySelector("#toast").textContent.includes("无法排版"));
+    await p.waitForSelector("#barGlow");
+    assert.equal(await txt("#referenceName"),"original.mxl");
+    await attach("invalid.xml","broken");
+    await p.waitForFunction(()=>document.querySelector("#toast").textContent.includes("无法关联"));
+    assert.equal(await txt("#referenceName"),"original.mxl");
+    await p.reload();
+    await upload("demo.mid",midi);
+    assert.equal(await txt("#referenceName"),"original.mxl");
+    assert.equal(await p.inputValue("#offset"),"1");
+    await click("#staffBtn");
+    await p.waitForSelector("#notation svg");
+    await click("#next");
+    await p.waitForSelector("#barGlow");
+    const box=await p.locator("#barGlow").boundingBox();
+    await p.mouse.click(box.x+box.width*0.85,box.y+box.height/2);
+    // Last beat of the printed 3/4 bar maps 2/3 into the second MIDI bar.
+    await p.waitForFunction(()=>Math.abs(document.querySelector("#seek").valueAsNumber-8333)<2);
+    await attach("copy.png",fs.readFileSync("view390.png"));
+    await p.waitForSelector("#paperView img");
+    assert.equal(await txt("#title"),"demo");
+    assert(await p.isHidden("#convert"));
+    await click("#detach");
+    await upload("demo.mid",midi);
+    assert(await p.isHidden("#detach"));
+    console.log("Linked MXL, MIDI offset, persistence, image and detach passed");
     await click("#staffBtn");
     await p.waitForSelector("#notation svg");
     await p.waitForSelector("#barGlow");
@@ -241,6 +294,7 @@ const midi = writeMidi({
     assert((await audio()) > 0.001);
     // Both MIDI notes span the entire piece. A rate change must not attack them again.
     const starts = await p.evaluate(() => window.starts);
+    assert(starts > 0);
     const position = Number(await p.inputValue("#seek"));
     await click("#tempo");
     await enterBpm("80");
@@ -265,6 +319,11 @@ const midi = writeMidi({
     await doc.setContent("<h1>PDF TEST</h1>");
     const pdf = await doc.pdf();
     await doc.close();
+    await attach("linked.pdf",pdf);
+    await p.waitForSelector("#paperView iframe");
+    assert.equal(await txt("#title"),"demo");
+    assert(await p.isHidden("#convert"));
+    await click("#detach");
     await upload("score.pdf", pdf);
     await wait(350);
     assert(await p.isVisible("#paperView iframe"));
