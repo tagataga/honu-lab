@@ -108,7 +108,7 @@ if (require.main === module)
     );
     assert.deepEqual(
       multi.slice(0, 4).map((p) => p.tone),
-      ["violin", "violin", "horn", "trombone"],
+      ["violin", "strings", "horn", "trombone"],
     );
     const cc = (controllerType, value, d = 0) =>
       event("controller", { channel: 0, controllerType, value }, d);

@@ -57,25 +57,55 @@ export async function remember(file, score, source = {}) {
   });
   return { id, settings };
 }
+// Built-in examples have no file/history entry. Keep only their part edits.
+const demoKey = (score) => "honu-lab.example." + score.id + ".parts";
 export function restore(player, settings, tones) {
-  if (!settings || settings.parts.length !== player.score.parts.length) return;
+  const demo = player.score.id !== undefined;
+  if (demo) {
+    try {
+      settings = {
+        parts: JSON.parse(localStorage.getItem(demoKey(player.score))),
+      };
+    } catch {
+      return;
+    }
+  }
+  if (
+    !Array.isArray(settings?.parts) ||
+    settings.parts.length !== player.score.parts.length
+  )
+    return;
   player.score.parts.forEach((p, i) => {
-    const { tone, vol, mute, solo } = settings.parts[i];
-    Object.assign(p, {
-      tone: Object.hasOwn(tones, tone) ? tone : p.original,
-      vol,
-      mute,
-      solo,
-    });
+    const { tone, customName, vol, mute, solo } = settings.parts[i] || {};
+    p.customName = typeof customName === "string" ? customName : "";
+    p.tone = Object.hasOwn(tones, tone) ? tone : p.original;
+    if (!demo) Object.assign(p, { vol, mute, solo });
   });
+  if (demo) return;
   player.rate =
     Number.isFinite(settings.rate) && settings.rate > 0 ? settings.rate : 1;
   player.loop = settings.loop;
   player.pos = player.loop?.a || 0;
 }
-export function save(player) {
+export async function save(player, partEdit = false) {
+  if (player.score.id !== undefined) {
+    if (partEdit)
+      localStorage.setItem(
+        demoKey(player.score),
+        JSON.stringify(
+          player.score.parts.map(({ customName, tone }) => ({
+            customName,
+            tone,
+          })),
+        ),
+      );
+    return;
+  }
   const id = player.score.historyId;
-  if (!id) return;
+  if (!id) {
+    if (partEdit) throw Error("No local history entry");
+    return;
+  }
   const state = {
     reference: player.score.reference && {
       file: player.score.reference.file,
@@ -84,20 +114,23 @@ export function save(player) {
     },
     rate: player.rate,
     loop: player.loop,
-    parts: player.score.parts.map(({ tone, vol, mute, solo }) => ({
+    parts: player.score.parts.map(({ customName, tone, vol, mute, solo }) => ({
+      customName,
       tone,
       vol,
       mute,
       solo,
     })),
   };
-  return transaction(["recent", "settings"], (recent, states) => {
+  const found = await transaction(["recent", "settings"], (recent, states) => {
     const check = recent.getKey(id);
     check.onsuccess = () => {
       if (check.result) states.put(state, id);
       states.transaction.commit?.();
     };
+    return check;
   });
+  if (partEdit && !found) throw Error("History entry removed");
 }
 export async function historyList(root, open, tell) {
   const fail = () => tell("无法访问本机历史记录");

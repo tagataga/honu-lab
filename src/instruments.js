@@ -103,6 +103,8 @@ export function matchTone(name) {
   );
 }
 export function tone(name, program) {
+  if (Number.isInteger(program) && program >= 0 && program < 128)
+    return gm(program);
   return matchTone(name) || gm(program);
 }
 export const families = {

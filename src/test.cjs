@@ -149,7 +149,7 @@ const midi = writeMidi({
     let rms = await audio();
     console.log("Full mix RMS", rms);
     assert(rms > 0.01);
-    await click(".solo");
+    await click(".track .solo");
     assert.equal(await p.locator(".track.off").count(), 3);
     await wait(300);
     rms = await audio();
@@ -190,6 +190,7 @@ const midi = writeMidi({
     await click("#cancel");
     await click(".name");
     await click("[data-key=piano]");
+    await click("#savePart");
     await click("#play");
     await click("#library");
     await click("#examples button:nth-child(2)");
@@ -310,7 +311,7 @@ const midi = writeMidi({
     assert.equal(await txt("#title"), "demo");
     await upload("photo.png", fs.readFileSync("view390.png"));
     assert(await p.isVisible("#quick"));
-    await click("#quick button");
+    await click("#quick .solo");
     assert(await p.isVisible("#paperView img"));
     await click("#fold");
     assert(await p.isVisible("#mix"));

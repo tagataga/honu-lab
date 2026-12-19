@@ -2,6 +2,8 @@ import { driveButton } from "./drive.js";
 import { setupMedia } from "./media.js";
 import { remember, save, restore, historyList } from "./history.js";
 import { mixer } from "./mixer.js";
+import { editPart } from "./part-editor.js";
+import { soundName } from "./sounds.js";
 import { tr, bindTranslations, setupLanguage } from "./i18n.js";
 import {
   Globe,
@@ -122,8 +124,14 @@ let score,
   disposePdf,
   level = 0.76;
 let updateMixer;
-function persist() {
-  save(player)?.catch(() => tell("无法访问本机历史记录"));
+function persist(partEdit = false) {
+  save(player, partEdit).catch(() =>
+    tell(
+      partEdit
+        ? "更改仅在本次打开时有效，未能保存到本机。"
+        : "无法访问本机历史记录",
+    ),
+  );
 }
 async function record(file, data, source) {
   try {
@@ -255,21 +263,19 @@ function renderScore() {
 
     const base = demo
       ? tr(p.name)
-      : !p.autoName
-        ? p.name
-        : tr(p.name).replace(/^声部 (\d+)/, (_, n) => tr("声部 {n}", { n }));
+      : p.autoName
+        ? tr("声部 {n}", { n: i + 1 })
+        : p.name;
     const count = (used.get(base) || 0) + 1;
     used.set(base, count);
-    const name =
+    p.defaultName =
       base +
-      (p.switched
-        ? " · Ch " + (p.channel + 1) + " / GM " + ((p.program ?? 0) + 1)
-        : "") +
+      (p.switched ? " · Ch " + (p.channel + 1) : "") +
       (count > 1 ? " " + count : "");
-    p.displayName = name;
+    p.displayName = p.customName || p.defaultName;
     row.className = "track";
     row.style.setProperty("--accent", color);
-    row.innerHTML = `<div class="channel"><button class="instrument"></button><div class="strip"><button class="name"><span></span>${ico("ChevronDown", 13)}</button><div class="fader">${ico("Volume2", 15)}<input type="range"></div></div><div class="sm"><button class="solo" aria-pressed="false">S</button><button class="mute" aria-pressed="false">M</button></div></div><div class="lane seekable"><canvas></canvas></div>`;
+    row.innerHTML = `<div class="channel"><button class="instrument"></button><div class="strip"><button class="name"><span></span>${ico("ChevronDown", 13)}<small></small></button><div class="fader">${ico("Volume2", 15)}<input type="range"></div></div><div class="sm"><button class="solo" aria-pressed="false">S</button><button class="mute" aria-pressed="false">M</button></div></div><div class="lane seekable"><canvas></canvas></div>`;
     const [badge, label, solo, mute] = row.querySelectorAll("button"),
       input = row.querySelector("input"),
       canvas = row.querySelector("canvas");
@@ -292,17 +298,6 @@ function renderScore() {
         " · " +
         (pitches.join(" / ") || tr("休止"));
     };
-    label.querySelector("span").textContent = name;
-    for (let [el, tip] of [
-      [badge, "单独试听"],
-      [label, "切换音色"],
-      [solo, "独奏"],
-      [mute, "静音"],
-      [input, "音量"],
-    ]) {
-      el.title = name + " · " + tr(tip);
-      el.setAttribute("aria-label", el.title);
-    }
     badge.onclick = () => {
       let only =
         player.playing &&
@@ -315,7 +310,7 @@ function renderScore() {
       sync();
       if (!player.playing) player.play();
     };
-    label.onclick = () => chooseTone(p);
+    label.onclick = () => openPart(p);
     solo.onclick = () => {
       p.solo = !p.solo;
       if (p.solo) {
@@ -336,14 +331,10 @@ function renderScore() {
     const quick = document.createElement("div");
     quick.style.setProperty("--accent", color);
     quick.innerHTML =
-      '<span></span><div class="sm"><button>S</button><button class="mute">M</button></div>';
-    quick.querySelector("span").textContent = name;
-    for (let [i, b] of quick.querySelectorAll("button").entries()) {
-      const target = i ? mute : solo;
-      b.onclick = () => target.click();
-      b.title = target.title;
-      b.setAttribute("aria-label", target.title);
-    }
+      '<button class="quickName"><span></span><small></small></button><div class="sm"><button class="solo">S</button><button class="mute">M</button></div>';
+    quick.querySelector(".quickName").onclick = label.onclick;
+    quick.querySelector(".solo").onclick = () => solo.click();
+    quick.querySelector(".mute").onclick = () => mute.click();
     $("quick").append(quick);
     $("tracks").append(row);
     return {
@@ -367,60 +358,59 @@ function renderScore() {
   size();
   if (!$("sheet").hidden) switchMode("staff");
 }
-function chooseTone(p) {
-  modal(
-    "选择音色",
-    '<p id="target"></p><input id="toneSearch" type="search" aria-label="搜索音色" placeholder="搜索音色"><div class="choices">' +
-      Object.entries(tones)
-        .map(
-          ([key, name]) =>
-            '<button data-key="' +
-            key +
-            '" class="' +
-            (p.tone === key ? "selected" : "") +
-            '">' +
-            name +
-            "</button>",
-        )
-        .join("") +
-      "</div>",
-  );
-  $("toneSearch").oninput = () => {
-    const term = $("toneSearch").value.trim().toLowerCase();
-    for (const el of $("content").querySelectorAll("[data-key]"))
-      el.hidden = !el.textContent.toLowerCase().includes(term);
+function openPart(p) {
+  editPart(p, modal, close, (customName, tone) => {
+    const renamed = customName !== (p.customName || "");
+    if (!renamed && tone === p.tone) return;
+    p.customName = customName;
+    p.displayName = customName || p.defaultName;
+    if (tone !== p.tone) {
+      player.restart(() => (p.tone = tone));
+      player.prepareSounds();
+    }
+    sync(false);
+    persist(true);
+    if (renamed && (!notationScore().doc || p.xmlPartId)) {
+      invalidateSheet();
+      if (!$("sheet").hidden) switchMode("staff");
+    }
+  });
+}
+function labelPart({ p, badge, label, solo, mute, input, quick }) {
+  const name = p.displayName;
+  const sound = soundName(p.tone);
+  const describe = (el, tip) => {
+    el.title = name + " · " + tip;
+    el.setAttribute("aria-label", el.title);
   };
-  show(
-    "target",
-    p.displayName +
-      " · " +
-      tr("当前为{instrument}", { instrument: tr(tones[p.tone]) }),
-  );
-  $("content")
-    .querySelectorAll("button")
-    .forEach(
-      (btn) =>
-        (btn.onclick = () => {
-          player.restart(() => (p.tone = btn.dataset.key));
-          player.prepareSounds();
-          close();
-          sync();
-        }),
-    );
+  for (const button of [label, quick.querySelector(".quickName")]) {
+    button.querySelector("span").textContent = name;
+    button.querySelector("small").textContent = sound;
+    describe(button, sound + " · " + tr("编辑声部"));
+  }
+  describe(badge, tr("单独试听"));
+  describe(input, tr("音量"));
+  for (const button of [solo, quick.querySelector(".solo")])
+    describe(button, tr("独奏"));
+  for (const button of [mute, quick.querySelector(".mute")])
+    describe(button, tr("静音"));
 }
 function sync(store = true) {
   player.mix();
-  rows.forEach(({ row, p, badge, label, solo, mute, input, quick }) => {
+  rows.forEach((item) => {
+    const { row, p, badge, solo, mute, input, quick } = item;
     pressed(solo, p.solo);
     pressed(mute, p.mute);
-    pressed(quick.querySelector("button"), p.solo);
+    pressed(quick.querySelector(".solo"), p.solo);
     pressed(quick.querySelector(".mute"), p.mute);
     quick.classList.toggle("off", !p.on || !p.vol);
+    if (badge.dataset.tone !== p.tone || item.name !== p.displayName) {
+      item.name = p.displayName;
+      labelPart(item);
+    }
     if (badge.dataset.tone !== p.tone) {
       badge.innerHTML = instrument(p.tone) + ico("Play", 12);
       badge.dataset.tone = p.tone;
-      label.title =
-        p.displayName + " · " + tr(tones[p.tone]) + " · " + tr("点击切换音色");
     }
     row.classList.toggle("off", !p.on);
     row.classList.toggle("silent", !p.vol);
@@ -439,7 +429,8 @@ $("reset").onclick = () => {
   });
   player.prepareSounds();
   syncRate();
-  sync();
+  sync(false);
+  persist(true);
   tell("已重置混音、速度和循环");
 };
 function clock(t, total = false) {
@@ -1019,7 +1010,7 @@ $("import").onclick = () => {
 $("help").onclick = () => {
   modal(
     "使用帮助",
-    "<p><strong>试听和混音</strong></p><p>点击乐器图标即可单独试听，点声部名可换音色。用 S 选中一个或多个独奏声部，M 单独静音。重置可恢复全部声部。</p><p><strong>定位与排练</strong></p><p>点击音符区跳转，点击标尺回到该小节开头。用空格播放或暂停，方向键切换小节，Home 回到开头。循环按钮可设置起止小节。</p><p><strong>导入范围</strong></p><p>按谱面顺序演奏 MusicXML（partwise），按乐器和谱表拆分，反复记号、装饰音等可能省略。MIDI 0/1 按音轨和通道等拆分。音色采用近似匹配，可手动调整。</p>" +
+    "<p><strong>试听和混音</strong></p><p>点乐器图标可单独试听。点声部名可分别修改名称和播放音色，保存到本机。S 可独奏一个或多个声部，M 可静音。重置混音会恢复原音色，保留自定义名称。</p><p><strong>定位与排练</strong></p><p>点击音符区跳转，点击标尺回到该小节开头。用空格播放或暂停，方向键切换小节，Home 回到开头。循环按钮可设置起止小节。</p><p><strong>导入范围</strong></p><p>按谱面顺序演奏 MusicXML（partwise），按乐器和谱表拆分，反复记号、装饰音等可能省略。MIDI 0/1 按音轨和通道等拆分。音色采用近似匹配，可手动调整。</p>" +
       guide +
       "<p>若 MIDI 已演奏反复段，可以打开「按反复记号跟谱」。这只影响谱面定位。</p>" +
       "<p><strong>关联乐谱</strong></p><p>打开 MIDI 后，可关联 MusicXML 或 MXL 并按小节跟随播放。PDF 和图片需手动翻页。</p><small>关联的乐谱仅保存在本机。正偏移跳过 MIDI 开头的小节，负偏移跳过谱面开头的小节。</small>" +
@@ -1163,7 +1154,8 @@ function fitPlayer() {
 const controlsObserver = new ResizeObserver(fitPlayer);
 for (const item of document.querySelectorAll(
   "header, .hero, .paperbar, #pdfTools, #quick, #midiScore, .scoreTools, .mixTools, .heading, #player",
-)) controlsObserver.observe(item, { box: "border-box" });
+))
+  controlsObserver.observe(item, { box: "border-box" });
 window.addEventListener("resize", fitPlayer);
 new ResizeObserver(size).observe($("mix"));
 frame();

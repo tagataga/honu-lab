@@ -6,7 +6,7 @@
   "scripts": {
     "build": "cd src && node build.cjs",
     "start": "cd src && node server.cjs",
-    "test": "cd src && node look.cjs && node test.cjs && node language-test.cjs && node midi-test.cjs && node rehearsal-test.cjs",
+    "test": "cd src && node look.cjs && node test.cjs && node language-test.cjs && node midi-test.cjs && node rehearsal-test.cjs && node part-test.cjs",
     "test:omr": "cd src && node backend-test.cjs && node sheet-test.cjs && node omr-test.cjs",
     "test:pages": "npm run stage:pages && cd src && node pwa-test.cjs && node drive-test.cjs",
     "stage:pages": "cd src/cloud/site && node stage.cjs"

@@ -165,6 +165,23 @@ export function invalidateSheet() {
   prev = -1;
   el("notation").replaceChildren();
 }
+function notationSource(score) {
+  if (!score.doc) return generated(score);
+  const copy = score.doc.cloneNode(true);
+  // Only a one-to-one part can safely rename a printed heading. Linked
+  // reference scores and shared labels on multi-staff parts stay intact.
+  const aliases = new Map();
+  for (const p of score.parts || [])
+    if (p.xmlPartId && p.customName) aliases.set(p.xmlPartId, p.customName);
+  if (aliases.size)
+    for (const part of copy.querySelectorAll("score-part")) {
+      const name = aliases.get(part.id);
+      if (!name) continue;
+      for (const label of part.querySelectorAll("part-name, part-abbreviation"))
+        label.textContent = name;
+    }
+  return copy;
+}
 export async function displaySheet(score, t, force = false) {
   if (loaded === score && !force) {
     follow(t, true);
@@ -201,7 +218,7 @@ export async function displaySheet(score, t, force = false) {
       newPageFromXML: false,
     });
     om.EngravingRules.RepetitionAllowFirstMeasureBeginningRepeatBarline = true;
-    await om.load(score.doc ? score.doc.cloneNode(true) : generated(score));
+    await om.load(notationSource(score));
     if (token !== id || el("sheet").hidden) return;
     om.Zoom = zoom;
     om.render();

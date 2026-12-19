@@ -1,5 +1,6 @@
 import { tr } from "./i18n.js";
-import { family, families, tones } from "./instruments.js";
+import { family, families } from "./instruments.js";
+import { soundSearch } from "./sounds.js";
 const $ = (id) => document.getElementById(id);
 export function mixer(rows, sync, resize) {
   const tracks = $("tracks"),
@@ -72,7 +73,7 @@ export function mixer(rows, sync, resize) {
         const match =
           (filter.value === "all" ||
             (filter.value === "on" ? p.on && p.vol : p.solo)) &&
-          [p.displayName, tr(tones[p.tone]), tr(family(p))]
+          [p.displayName, p.defaultName, soundSearch(p.tone), tr(family(p))]
             .join(" ")
             .toLowerCase()
             .includes(query);

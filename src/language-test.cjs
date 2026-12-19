@@ -33,7 +33,7 @@ const labels = { "zh-CN": "D 大调卡农", ja: "カノン ニ長調", en: "Cano
     await lang("zh-CN");
     await p.reload({ timeout: 45000 });
     await lang("zh-CN");
-    await p.click(".solo");
+    await p.click(".track .solo");
     await p.click("#speed");
     await p.locator("#speeds button").last().click();
     const rate = await p.innerText("#rate");
@@ -42,7 +42,7 @@ const labels = { "zh-CN": "D 大调卡农", ja: "カノン ニ長調", en: "Cano
     const before = Number(await p.inputValue("#seek"));
     await change("en");
     await lang("en");
-    assert.equal(await p.getAttribute(".solo", "aria-pressed"), "true");
+    assert.equal(await p.getAttribute(".track .solo", "aria-pressed"), "true");
     assert.equal(await p.getAttribute("#play", "aria-label"), "Pause");
     assert.equal(await p.innerText("#rate"), rate);
     assert(Number(await p.inputValue("#seek")) >= before);

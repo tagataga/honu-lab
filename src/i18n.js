@@ -22,7 +22,7 @@ function browserLanguage() {
   return "en";
 }
 
-let language;
+export let language;
 export function tr(text, values = {}) {
   let result = messages[text]?.[language] ?? text;
   if (language === "en") {

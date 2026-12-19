@@ -27,27 +27,19 @@ function midiPart(part, trackName, multiple, blocked) {
       normalized(s),
     );
   const named = valid(instrument) && matchTone(instrument);
-  const track = valid(trackName) && matchTone(trackName);
   const base = channel === 9 ? "drum" : gm(program);
-  const fits = (t) =>
-    t &&
-    (t === base ||
-      (channel !== 9 &&
-        (program == null ||
-          program === 0 ||
-          (base === "strings" &&
-            ["violin", "viola", "cello", "contrabass"].includes(t)) ||
-          (base === "brass" &&
-            ["horn", "trumpet", "trombone", "tuba"].includes(t)))));
-  const keep =
-    !multiple &&
-    fits(track) &&
-    (!fits(named) || named === track || named === base);
+  // A track can be called "Violin II" while requesting an ensemble patch.
+  // Track-wide metadata is ambiguous on multi-channel/program tracks.
+  const keep = !multiple && valid(trackName);
   const useInstrument =
     valid(instrument) &&
-    (!named || fits(named)) &&
     (!multiple || named === base || part.scoped);
-  part.tone = keep ? track : (useInstrument && named) || base;
+  // Some exporters set every channel to piano but supply instrument metadata.
+  part.tone = base;
+  if (channel !== 9 && (program == null || program === 0)) {
+    if (useInstrument && named) part.tone = named;
+    else if (program == null && keep) part.tone = matchTone(trackName) || base;
+  }
   part.name = keep
     ? trackName
     : useInstrument
@@ -444,9 +436,9 @@ function musicxml(data, filename) {
     const info = Array.from(doc.querySelectorAll("score-part")).find(
       (x) => x.id === part.id,
     );
-    const name = val(info, "part-name", "声部 " + (parts.length + 1)),
+    const name = val(info, "part-name", val(info, "instrument-name")),
       instrument = tone(
-        name + " " + val(info, "instrument-name"),
+        val(info, "instrument-name") || name,
         +val(info, "midi-program") - 1,
       );
     const percussionKeys = new Map(
@@ -521,8 +513,8 @@ function musicxml(data, filename) {
               const key = staff + "-" + voice + "-" + p;
               if (!groups.has(staff))
                 groups.set(staff, {
-                  autoName: !val(info, "part-name"),
-                  name,
+                  autoName: !name,
+                  name: name || "声部 " + (parts.length + 1),
                   tone: pitch ? instrument : "drum",
                   notes: [],
                 });
@@ -549,6 +541,7 @@ function musicxml(data, filename) {
     end = Math.max(end, pos);
     for (let [staff, group] of groups) {
       if (groups.size > 1) group.name += " · " + staff;
+      else group.xmlPartId = part.id;
       parts.push(group);
     }
   }

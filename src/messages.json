@@ -516,9 +516,49 @@
     "ja": "試聴とミキシング",
     "en": "Listening and mixing"
   },
-  "点击乐器图标即可单独试听，点声部名可换音色。用 S 选中一个或多个独奏声部，M 单独静音。重置可恢复全部声部。": {
-    "ja": "楽器アイコンを押すとそのパートだけを再生します。パート名から音色を変更できます。S で複数のパートをソロに、M で個別にミュートできます。リセットで全パートを元に戻します。",
-    "en": "Click an instrument to hear it alone, or its part name to change the sound. Use S to solo one or more parts and M to mute a part. Reset restores all parts."
+  "编辑声部": {
+    "ja": "パートを編集",
+    "en": "Edit part"
+  },
+  "声部名称": {
+    "ja": "パート名",
+    "en": "Part name"
+  },
+  "恢复原名": {
+    "ja": "元の名前に戻す",
+    "en": "Restore name"
+  },
+  "播放音色": {
+    "ja": "再生時の音色",
+    "en": "Playback sound"
+  },
+  "恢复原音色": {
+    "ja": "元の音色に戻す",
+    "en": "Restore sound"
+  },
+  "搜索音色或 GM 编号": {
+    "ja": "音色名・GM 番号で検索",
+    "en": "Search sounds or GM numbers"
+  },
+  "没有匹配的音色": {
+    "ja": "該当する音色がありません",
+    "en": "No sounds found"
+  },
+  "保存": {
+    "ja": "保存",
+    "en": "Save"
+  },
+  "取消": {
+    "ja": "キャンセル",
+    "en": "Cancel"
+  },
+  "更改仅在本次打开时有效，未能保存到本机。": {
+    "ja": "この端末に保存できませんでした。変更は曲を開き直すと元に戻ります。",
+    "en": "Couldn’t save on this device. Changes will be lost when you reopen the piece."
+  },
+  "点乐器图标可单独试听。点声部名可分别修改名称和播放音色，保存到本机。S 可独奏一个或多个声部，M 可静音。重置混音会恢复原音色，保留自定义名称。": {
+    "ja": "楽器アイコンをタップすると、そのパートだけを試聴できます。パート名をタップすると、名前と音色を個別に変更してこの端末に保存できます。S でソロ（複数選択可）、M でミュートを切り替えます。ミックスをリセットしても、変更したパート名は残り、音色は元に戻ります。",
+    "en": "Select an instrument icon to hear that part alone. Select a part name to edit its name or sound and save your changes on this device. Use S to solo one or more parts and M to mute a part. Reset restores the original sounds but keeps your part names."
   },
   "定位与排练": {
     "ja": "再生位置と練習",

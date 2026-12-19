@@ -36,6 +36,7 @@ const { orchestra } = require("./midi-test.cjs");
     assert.equal(await p.locator(".track:visible").count(), 1);
     await click(".track:visible .name");
     await click("[data-key=horn]");
+    await click("#savePart");
     await p.fill("#search", "");
     await p.selectOption("#filter", "all");
     for (const width of [320, 390, 820, 1340]) {

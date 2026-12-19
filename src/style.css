@@ -345,19 +345,31 @@ h1 {
   min-width: 0;
 }
 .name {
-  display: flex;
-  justify-content: flex-start;
-  gap: 5px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  width: 100%;
+  gap: 0 4px;
   font-size: 15px;
   font-weight: 600;
   max-width: 100%;
   padding: 0;
-  line-height: 24px;
+  line-height: 19px;
+  text-align: left;
 }
-.name span {
+.name span,
+.quickName span,
+:is(.name, .quickName) small {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+:is(.name, .quickName) small {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 16px;
+  color: #b0b1c0;
 }
 .name:hover {
   color: var(--accent);
@@ -1409,16 +1421,18 @@ body:not(.reading) #pdfTools {display:none}
   color: var(--accent);
   justify-content: space-between;
 }
-#quick .off span {
+#quick .quickName {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  line-height: 19px;
+}
+#quick .off .quickName {
   opacity: 0.4;
 }
 #quick .active {
   border-color: var(--accent);
-}
-#quick span {
-  max-width: 170px;
-  text-overflow: ellipsis;
-  overflow: hidden;
 }
 .reading #mix,
 .reading #author {
@@ -1728,9 +1742,10 @@ body {
     min-width: 34px;
   }
 }
-#toneSearch {
+#partEditor input {
   width: 100%;
-  margin-bottom: 10px;
+  height: 42px;
+  font-size: 16px;
   background: #17181f;
   border: 1px solid #434455;
   border-radius: 8px;
@@ -1742,6 +1757,104 @@ body {
 .choices button {
   font-size: 13px;
   overflow-wrap: anywhere;
+}
+dialog:has(#partEditor) {
+  width: min(540px, 94vw);
+  max-height: 94dvh;
+}
+#partEditor .fieldHead,
+.partActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#partEditor label {
+  font-weight: 600;
+  color: #f6f6fa;
+}
+#partEditor .fieldHead button {
+  min-height: 36px;
+  padding-inline: 6px;
+  color: var(--purple);
+  font-size: 13px;
+}
+#partName {
+  margin-bottom: 10px;
+}
+#selectedTone {
+  display: block;
+  color: #d1bfff;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+#partEditor .choices {
+  height: clamp(110px, 100dvh - 422px, 320px);
+  margin-block: 12px;
+  align-content: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  scrollbar-width: thin;
+  padding: 3px;
+}
+#partEditor .choices button {
+  padding: 7px;
+  min-height: 44px;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+#partEditor .choices .selected {
+  background: #42355d;
+}
+#noTone {
+  grid-column: 1 / -1;
+  padding: 20px 0;
+  text-align: center;
+}
+.partActions {
+  background: #202128;
+  padding-top: 12px;
+  border-top: 1px solid #393a45;
+}
+#partEditor .partActions button {
+  height: 42px;
+  flex: 1;
+  margin: 0;
+}
+@media (max-width: 510px), (max-height: 650px) {
+  dialog:has(#partEditor) {
+    padding: 14px;
+  }
+  dialog:has(#partEditor) .dialogHead {
+    margin-bottom: 6px;
+  }
+  #partEditor .choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 551px) and (max-height: 530px) {
+  dialog:has(#partEditor) {
+    width: min(780px, 94vw);
+  }
+  #partEditor {
+    display: grid;
+    grid-template-columns: 44% minmax(0, 1fr);
+    column-gap: 16px;
+  }
+  #partEditor .choices {
+    grid-area: 1 / 2 / 7 / 3;
+    height: clamp(190px, 100dvh - 160px, 290px);
+    margin: 0;
+  }
+  #partEditor .partActions {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+  }
+  #partName {
+    margin-bottom: 0;
+  }
+  #partEditor .fieldHead button {
+    min-height: 30px;
+  }
 }
 
 .ensemble {
@@ -1795,7 +1908,7 @@ body {
     font-size: 22px;
   }
   #mix:is([data-density="compact"], [data-density="grid"]) #tracks {
-    --row: 50px;
+    --row: 60px;
   }
   #mix[data-density="compact"] .sectionBar {
     padding-block: 1px;
