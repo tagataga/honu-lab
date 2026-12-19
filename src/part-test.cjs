@@ -39,8 +39,15 @@ const url =
     await tap("[data-key=tremolo]");
     await save();
     await p.reload();
-    assert.equal(await p.innerText(".name span"), "My first desk");
-    assert.equal(await p.innerText(".name small"), "弦乐震弓");
+    assert.equal(await p.innerText(".name span"), "弦乐震弓");
+    assert.equal(await p.innerText(".name small"), "My first desk");
+    assert(
+      await p.evaluate(() => {
+        const s = document.querySelector(".name span").getBoundingClientRect();
+        const m = document.querySelector(".name small").getBoundingClientRect();
+        return s.top < m.top;
+      }),
+    );
     await tap(".name");
     await tap("#resetName");
     await tap("#resetTone");
@@ -48,7 +55,7 @@ const url =
 
     await upload();
     assert.equal(
-      await part().locator(".name small").innerText(),
+      await part().locator(".name span").innerText(),
       "弦乐合奏（快速起音）",
     );
     await part().locator(".name").tap();
@@ -86,7 +93,8 @@ const url =
     await p.fill("#toneSearch", "50");
     await tap("[data-key=gm49]");
     await save();
-    assert.match(await quick.innerText(), /缓慢起音/);
+    assert.match(await quick.locator("span").innerText(), /缓慢起音/);
+    assert.equal(await quick.locator("small").textContent(), alias);
     await tap("#rollBtn");
     for (const [code, sound, width, height] of [
       ["ja", /緩やか/, 390, 844],
@@ -95,8 +103,8 @@ const url =
     ]) {
       await p.setViewportSize({ width, height });
       await p.selectOption("#language", code);
-      assert.equal(await row.locator(".name span").textContent(), alias);
-      assert.match(await row.locator(".name small").innerText(), sound);
+      assert.equal(await row.locator(".name small").textContent(), alias);
+      assert.match(await row.locator(".name span").innerText(), sound);
       await row.locator(".name").tap();
       assert.equal(await p.inputValue("#partName"), alias);
       assert.equal(await p.locator(".choices button").count(), 129);
@@ -136,7 +144,7 @@ const url =
     assert.equal(await p.locator(".track:visible").count(), 1);
     await p.fill("#search", "");
     await tap("#reset");
-    assert.equal(await row.locator(".name span").textContent(), alias);
+    assert.equal(await row.locator(".name small").textContent(), alias);
     const xml = {
       name: "Desk.musicxml",
       mimeType: "application/xml",
@@ -151,7 +159,7 @@ const url =
     };
     await p.setInputFiles("#file", xml);
     await p.waitForSelector(".instrument[data-tone=gm49]");
-    assert.equal(await p.innerText(".name span"), "Violin I");
+    assert.equal(await p.innerText(".name small"), "Violin I");
     await tap(".name");
     await p.fill("#partName", "Desk A");
     await tap("[data-key=violin]");
@@ -159,7 +167,7 @@ const url =
     await p.reload();
     await p.setInputFiles("#file", xml);
     await p.waitForFunction(
-      () => document.querySelector(".name span").textContent === "Desk A",
+      () => document.querySelector(".name small").textContent === "Desk A",
     );
     assert.equal(await p.getAttribute(".instrument", "data-tone"), "violin");
     await tap("#staffBtn");

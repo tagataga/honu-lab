@@ -114,7 +114,8 @@ const labels = { "zh-CN": "D 大调卡农", ja: "カノン ニ長調", en: "Cano
       () => document.querySelector("#title").innerText === "欢乐颂",
     );
     await change("ja");
-    assert.equal(await p.innerText(".name span"), "长笛");
+    assert.equal(await p.innerText(".name span"), "フルート");
+    assert.equal(await p.innerText(".name small"), "长笛");
     await change("en");
     assert.equal(await p.innerText("#parts"), "1 part");
     await p.setInputFiles("#file", {

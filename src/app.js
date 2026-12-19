@@ -384,8 +384,8 @@ function labelPart({ p, badge, label, solo, mute, input, quick }) {
     el.setAttribute("aria-label", el.title);
   };
   for (const button of [label, quick.querySelector(".quickName")]) {
-    button.querySelector("span").textContent = name;
-    button.querySelector("small").textContent = sound;
+    button.querySelector("span").textContent = sound;
+    button.querySelector("small").textContent = name;
     describe(button, sound + " · " + tr("编辑声部"));
   }
   describe(badge, tr("单独试听"));
