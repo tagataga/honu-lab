@@ -30,3 +30,7 @@ npm start
 ```
 
 [ローカル版](http://127.0.0.1:17643/) を開きます。オフラインで再生する場合は `outputs/Honu-Lab.html` を直接開けます。ローカルで楽譜を認識するには [Audiveris](https://audiveris.github.io/audiveris/) を別途インストールしてください。自動検出されない場合は実行ファイルのパスを `AUDIVERIS_BIN` に指定します。ビルド後、Google Chrome のある環境で `npm test` を実行できます。
+
+## ライセンス
+
+プロジェクトのコードは [MIT + NO CLAUDE License (MITNC-1.0)](../LICENSE)（`LicenseRef-MITNC-1.0`）のもとで提供されます。サードパーティ製コンポーネントおよび音源サンプルはそれぞれのライセンスに従います（[licenses/README.md](../licenses/README.md) を参照）。

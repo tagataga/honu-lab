@@ -30,3 +30,7 @@ npm start
 ```
 
 Visit [the local app](http://127.0.0.1:17643/) or open `outputs/Honu-Lab.html` for offline playback. Install [Audiveris](https://audiveris.github.io/audiveris/) separately for local scans. Set `AUDIVERIS_BIN` to its executable if needed. Run `npm test` after building with Google Chrome installed.
+
+## License
+
+Project code is released under the [MIT + NO CLAUDE License (MITNC-1.0)](../LICENSE) (`LicenseRef-MITNC-1.0`). Third-party components and sound samples remain under their respective licenses; see [licenses/README.md](../licenses/README.md).

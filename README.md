@@ -1,5 +1,7 @@
 # Honu Lab 🐢
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 [在线排练室](https://honu-lab.pages.dev/) · [日本語](docs/ja.md) · [English](docs/en.md) · [部署指南](docs/deployment.md)
 
 把总谱拆成可以单独练习的声部。打开《D 大调卡农》，点击第二小提琴左侧的乐器图标听它进入，再按大提琴的 **S**，就能听到两条旋律怎样重叠。
@@ -43,6 +45,7 @@ npm start
 - [部署指南](docs/deployment.md) 介绍静态托管、可选识谱服务与本机识谱测试。仓库仅包含示例配置。
 - `npm run test:pages` 校验 Pages 发布文件并测试离线播放、媒体控制与模拟 Drive 选择。
 
-## 第三方组件
+## 许可与第三方组件
 
-[音色与许可](licenses/README.md)列出了构建时使用的 SpessaSynth Core 和音色来源。声音采样取自 S. Christian Collins 的 GeneralUser GS。五线谱使用 OpenSheetMusicDisplay，图标来自 Lucide，字体为 Inter。构建时会将第三方许可声明写入 HTML。Audiveris 由用户另行安装，遵循其自身许可。
+- **项目代码**：采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（`LicenseRef-MITNC-1.0`）。
+- **第三方组件**：[音色与许可](licenses/README.md)列出了构建时使用的 SpessaSynth Core 和音色来源。声音采样取自 S. Christian Collins 的 GeneralUser GS。五线谱使用 OpenSheetMusicDisplay，图标来自 Lucide，字体为 Inter。构建时会将第三方许可声明写入 HTML。Audiveris 由用户另行安装，遵循其自身许可。

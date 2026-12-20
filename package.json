@@ -1,6 +1,7 @@
 {
   "name": "honu-lab",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
     "build": "cd src && node build.cjs",

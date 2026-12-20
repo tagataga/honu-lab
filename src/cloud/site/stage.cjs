@@ -17,6 +17,8 @@ if (
 const files = {
   _headers:
     "/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: SAMEORIGIN\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n/sw.js\n  Cache-Control: no-cache\n/samples/*\n  Cache-Control: public, max-age=31536000, immutable\n",
+  "robots.txt":
+    "User-agent: ClaudeBot\nDisallow: /\n\nUser-agent: Claude-Web\nDisallow: /\n\nUser-agent: Claude-User\nDisallow: /\n\nUser-agent: Claude-SearchBot\nDisallow: /\n\nUser-agent: anthropic-ai\nDisallow: /\n",
   "_worker.js": fs.readFileSync("worker.js"),
   "_routes.json": JSON.stringify({
     version: 1,
