@@ -98,6 +98,9 @@ const server = http.createServer((req, res) => {
       actions.play();
     });
     // At 76 BPM the second bass note enters after 1.58s, inside the background horizon.
+    await p.waitForFunction(
+      () => navigator.mediaSession.playbackState === "playing",
+    );
     assert(await p.evaluate(() => workerCount > 0 && sounds.length >= 5));
     await p.evaluate(() => {
       actions.pause();
@@ -105,7 +108,8 @@ const server = http.createServer((req, res) => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
     assert.equal(requests.filter((s) => s.startsWith("samples/")).length, 3);
-    assert.equal(await p.evaluate(() => Object.keys(actions).length), 7);
+    assert.equal(await p.evaluate(() => Object.keys(actions).length), 8);
+    assert(await p.evaluate(() => typeof actions.stop === "function"));
     const termsURL = new URL("/terms/", p.url()).href;
     assert.equal(await p.getAttribute("#terms", "href"), "/terms/");
     const policyURL = new URL("/privacy/", p.url()).href;

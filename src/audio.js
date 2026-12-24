@@ -174,7 +174,7 @@ export class Player {
             return;
           }
           if (type === "ended") {
-            this.pos = this.stop;
+            this.pos = this.endTime;
             this.pause();
           } else if (type === "loop" && this.loop) {
             // The render thread can wrap one quantum ahead of currentTime.
@@ -262,7 +262,8 @@ export class Player {
     if (!this.loop || t < this.loop.b) return t;
     return this.loop.a + ((t - this.loop.b) % (this.loop.b - this.loop.a));
   }
-  get stop() {
+  // Where the transport ends: the loop end when looping, else the score end.
+  get endTime() {
     return this.loop?.b ?? this.score.duration;
   }
   play() {
@@ -283,7 +284,7 @@ export class Player {
     this.activate?.();
     this.init();
     this.initRoom();
-    if (this.pos >= this.stop - 0.001 || this.pos < (this.loop?.a ?? 0))
+    if (this.pos >= this.endTime - 0.001 || this.pos < (this.loop?.a ?? 0))
       this.pos = this.loop?.a ?? 0;
     const c = this.ctx;
     this.running = new Map();
@@ -407,10 +408,12 @@ export class Player {
   }
   pause(restarting = false) {
     if (!this.playing) return;
-    this.pos = Math.min(this.time, this.stop);
+    this.pos = Math.min(this.time, this.endTime);
     // Only a mid-playback pause can be resumed; load/seek/restart/end clear it.
     this.resumable =
-      this.phase === "playing" && !restarting && this.pos < this.stop - 0.001;
+      this.phase === "playing" &&
+      !restarting &&
+      this.pos < this.endTime - 0.001;
     this.playing = false;
     this.phase = "paused";
     this.stopClock?.();
@@ -453,20 +456,62 @@ export class Player {
     this.ctx = null;
     this.onAudioStall?.();
   }
-  seek(t) {
-    const resume = this.playing;
+  // Hard stop: pause, drop any resume intent, clear the loop, rewind to the
+  // top and tell the engine the run is over.
+  stop() {
     this.pause(true);
+    this.resumable = false;
+    if (this.loop) {
+      this.loop = null;
+      this.onLoopChange?.();
+    }
+    this.pos = 0;
+    this.engine?.stop();
+    this.suspendAudio(document.hidden);
+    this.state?.();
+  }
+  seek(t) {
+    if (!Number.isFinite(t)) return;
     this.resumable = false;
     this.pos = Math.max(0, Math.min(t, this.score.duration));
     if (this.loop && (this.pos < this.loop.a || this.pos >= this.loop.b)) {
       this.loop = null;
       this.onLoopChange?.();
     }
-    if (resume) this.play();
-    else {
+    if (!this.playing) {
       this.position?.(true);
       this.onStateChange?.();
+      return;
     }
+    if (this.phase !== "playing") {
+      this.anchor = Infinity;
+      this.onStateChange?.();
+      return;
+    }
+    // Live seek without rebuilding the clock: isolate the reverb, reconnect
+    // the wet send and re-anchor the transport in place.
+    if (this.seekBus !== this.bus) {
+      this.seekBus = this.bus;
+      queueMicrotask(() => (this.seekBus = null));
+      this.bus.disconnect(this.room);
+      this.initRoom();
+      this.bus.connect(this.room);
+      if (this.engine) {
+        this.roomSource = this.engine.node;
+        this.engine.node.connect(this.room);
+      }
+    }
+    if (this.engine) {
+      this.anchor = this.ctx.currentTime + 0.012;
+      this.engine.play(this, "seek");
+    } else {
+      const now = this.ctx.currentTime;
+      for (const ch of this.channels)
+        ch.expression.gain.cancelScheduledValues(now);
+      this.rebaseChannels(now);
+    }
+    this.position?.(true);
+    this.onStateChange?.();
   }
   restart(fn) {
     const resume = this.playing;
@@ -557,7 +602,7 @@ export class Player {
     // While starting the transport is not established yet; never schedule
     // channels or clicks against an Infinity anchor.
     if (this.phase === "starting" || this.phase === "recovering") return;
-    if (!this.loop && this.time >= this.stop) {
+    if (!this.loop && this.time >= this.endTime) {
       this.pause();
       return;
     }
@@ -604,10 +649,11 @@ export class Player {
     // Schedule both sides of a loop boundary against the same audio clock.
     const horizon = now + (document.hidden ? 1.9 : 0.18);
     while (this.cursorTime < horizon) {
-      const end = this.cursorTime + (this.stop - this.cursorStart) / this.rate;
+      const end =
+        this.cursorTime + (this.endTime - this.cursorStart) / this.rate;
       this.queue(
         Math.min(
-          this.stop,
+          this.endTime,
           this.cursorStart + (horizon - this.cursorTime) * this.rate,
         ),
       );
@@ -651,7 +697,7 @@ export class Player {
       }
       while (ch.index < notes.length && notes[ch.index].t < ahead) {
         const n = notes[ch.index++];
-        const end = at(Math.min(this.stop, n.end));
+        const end = at(Math.min(this.endTime, n.end));
         if (n.end <= this.cursorStart + 0.001 || end <= this.ctx.currentTime)
           continue;
         const start = Math.max(this.ctx.currentTime, at(n.t));

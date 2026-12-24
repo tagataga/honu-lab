@@ -93,7 +93,7 @@ export async function createEnsemble(ctx, panFor, fail, notify) {
       const { data, buffers } = compile(score, panFor);
       node.port.postMessage({ ...data, type: "samples" }, buffers);
     },
-    play({ anchor, pos, rate, loop, stop }, type = "start") {
+    play({ anchor, pos, rate, loop, endTime: stop }, type = "start") {
       send({ type, run: ++run, anchor, pos, rate, loop, stop });
     },
     stop() {

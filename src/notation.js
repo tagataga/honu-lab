@@ -276,8 +276,15 @@ export function follow(t, force = false) {
   }
   const mark = el("barGlow"),
     beat = el("beatLine"),
-    scroller = el("sheetScroll");
+    entry = m.entries[locate(m.entries, q + 0.0001, "q")],
+    bx = entry?.x ?? m.x + 6;
   if (force || i !== prev) {
+    const scroller = el("sheetScroll"),
+      vw = scroller.clientWidth,
+      vh = scroller.clientHeight,
+      top = scroller.scrollTop,
+      left = scroller.scrollLeft;
+    if (!vw || !vh) return false;
     prev = i;
     mark.hidden = false;
     beat.hidden = false;
@@ -289,22 +296,15 @@ export function follow(t, force = false) {
     });
     Object.assign(beat.style, { top: m.y + "px", height: m.h + "px" });
     mark.dataset.bar = i + 1;
-    if (
-      force ||
-      m.y < scroller.scrollTop ||
-      m.y + m.h > scroller.scrollTop + scroller.clientHeight - 4
-    )
+    if (m.y < top || m.y + m.h > top + vh - 4)
       scroller.scrollTop = Math.max(0, m.y - 28);
-    if (
-      force ||
-      m.x < scroller.scrollLeft ||
-      m.x + m.w > scroller.scrollLeft + scroller.clientWidth
-    )
+    if (m.w > vw && (bx < left || bx + 2 > left + vw))
+      scroller.scrollLeft = Math.max(0, bx - 35);
+    else if (m.w <= vw && (m.x < left || m.x + m.w > left + vw))
       scroller.scrollLeft =
-        m.x + m.w <= scroller.clientWidth + 1 ? 0 : Math.max(0, m.x - 35);
+        m.x + m.w <= vw ? 0 : Math.max(m.x + m.w - vw, m.x - 35);
   }
-  const entry = m.entries[locate(m.entries, q + 0.0001, "q")];
-  beat.style.left = (entry?.x ?? m.x + 6) + "px";
+  beat.style.left = bx + "px";
 }
 export function setupSheet(getScore, getTime, seek) {
   playbackTime = getTime;

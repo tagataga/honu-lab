@@ -349,6 +349,100 @@ async function verifyDesktop(browser) {
   );
   assert(await p.evaluate(() => signal()));
 
+  // 50 synchronous seeks while playing must keep the same engine and context,
+  // add no suspend, and grow the clocks and frame requests by at most one.
+  const seeks = await p.evaluate(() => {
+    const engine = window.engine,
+      ctx = window.ctx,
+      suspendsBefore = suspends,
+      clocksBefore = clocks().length,
+      framesBefore = framesRequested;
+    for (let i = 0; i < 50; i++) actions.seekto({ seekTime: i / 50 });
+    return {
+      sameEngine: !!engine && window.engine === engine,
+      sameCtx: !!ctx && window.ctx === ctx,
+      newSuspends: suspends - suspendsBefore,
+      newClocks: clocks().length - clocksBefore,
+      newFrames: framesRequested - framesBefore,
+    };
+  });
+  assert(seeks.sameEngine && seeks.sameCtx, "seek replaced engine or context");
+  assert.equal(seeks.newSuspends, 0);
+  assert(seeks.newClocks <= 1 && seeks.newFrames <= 1);
+
+  // A hard stop rewinds to zero, restores the Play button and suspends ctx.
+  await p.evaluate(() => actions.stop());
+  await wait(() => ctx.state === "suspended");
+  assert.deepEqual(
+    await p.evaluate(() => [
+      positions.at(-1)?.position ?? null,
+      $("#play").getAttribute("aria-label"),
+    ]),
+    [0, "Play"],
+  );
+
+  // Switch to the staff, scroll the sheet past the cursor so it is off-screen,
+  // then freeze and thaw: the beat line must be scrolled back into view.
+  await p.click("#staffBtn");
+  await wait(() => !document.getElementById("barGlow").hidden);
+  const scrolled = await p.evaluate(() => {
+    const sc = document.getElementById("sheetScroll"),
+      before = sc.scrollTop;
+    sc.scrollTop = sc.scrollHeight;
+    return [sc.clientHeight, sc.scrollHeight, before, sc.scrollTop];
+  });
+  assert(scrolled[0] > 0 && scrolled[1] > scrolled[0], "no real scroll height");
+  assert(scrolled[3] > scrolled[0], "scroller did not actually move");
+  assert(
+    await p.evaluate(() => {
+      const sc = document.getElementById("sheetScroll"),
+        beat = document.getElementById("beatLine");
+      return (
+        !beat.hidden &&
+        beat.getBoundingClientRect().bottom - sc.getBoundingClientRect().top < 0
+      );
+    }),
+    "cursor is not off-screen after scrolling to the bottom",
+  );
+  await p.evaluate(() => {
+    document.dispatchEvent(new Event("freeze"));
+    document.dispatchEvent(new Event("resume"));
+  });
+  await wait(() => {
+    const sc = document.getElementById("sheetScroll"),
+      beat = document.getElementById("beatLine");
+    if (beat.hidden) return false;
+    const top =
+      beat.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+    return top >= -1 && top + beat.offsetHeight <= sc.clientHeight + 1;
+  });
+
+  const duration = await p.evaluate(() => {
+    actions.seekto({ seekTime: 3 });
+    return positions.at(-1).duration;
+  });
+  await p.click("#library");
+  await p.click("#examples button:nth-child(2)");
+  await wait((d) => positions.at(-1).duration !== d, duration);
+  assert.equal(await p.evaluate(() => positions.at(-1).position), 0);
+  assert.deepEqual(
+    await p.evaluate(() => {
+      ctx.resume = () => Promise.reject(Error("interrupted"));
+      actions.play();
+      const pending = [
+        $("#play").getAttribute("aria-label"),
+        navigator.mediaSession.playbackState,
+      ];
+      actions.pause();
+      actions.play();
+      return pending;
+    }),
+    ["Pause", "paused"],
+  );
+  await wait(
+    () => ctx.state === "closed" && $("#play").classList.contains("paused"),
+  );
+
   assert(!(await p.evaluate(() => !!window.crashed)));
   assert.deepEqual(errors, []);
   await p.close();

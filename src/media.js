@@ -197,6 +197,7 @@ export function setupMedia(player) {
   const actions = {
     play: () => player.play(),
     pause: () => player.pause(),
+    stop: () => player.stop(),
     seekto: (e) => player.seek(e.seekTime),
     seekbackward: (e) => player.seek(player.time - (e.seekOffset ?? 10)),
     seekforward: (e) => player.seek(player.time + (e.seekOffset ?? 10)),

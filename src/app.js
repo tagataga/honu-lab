@@ -571,7 +571,9 @@ function draw() {
       (100 * (loop.b - loop.a)) / score.duration + "%";
   }
   range($("seek"), Math.round((10000 * t) / score.duration));
-  if (document.hidden || frozen) return;
+}
+function paintFrame() {
+  const t = Math.min(player.time, score.duration);
   const page = Math.floor(barIdx / view.count) * view.count;
   if (lastPage !== page) {
     lastPage = page;
@@ -580,24 +582,28 @@ function draw() {
   $("needle").style.transform =
     "translateX(" + Math.min(view.w - 2, view.x(score.beats(t))) + "px)";
   rows.forEach((r) => paint(r, t));
-  follow(t);
+  if (followCorrect) {
+    followCorrect = follow(t, true) === false ? followCorrect - 1 : 0;
+  } else follow(t);
 }
 let animation = null,
-  frozen = false;
+  frozen = false,
+  followCorrect = 0;
 function stopFrame() {
   if (animation !== null) cancelAnimationFrame(animation);
   animation = null;
 }
 function frame() {
   animation = null;
-  if (document.hidden || frozen || !player.playing) return;
+  if (document.hidden || frozen) return;
   draw();
-  animation = requestAnimationFrame(frame);
+  paintFrame();
+  if (player.playing || followCorrect) animation = requestAnimationFrame(frame);
 }
 function render() {
   lastTime = -1;
   draw();
-  if (document.hidden || frozen || !player.playing) stopFrame();
+  if (document.hidden || frozen) stopFrame();
   else if (animation === null) animation = requestAnimationFrame(frame);
 }
 player.onStateChange = render;
@@ -607,6 +613,7 @@ function freeze() {
 }
 function thaw() {
   frozen = false;
+  followCorrect = 3;
   render();
 }
 document.addEventListener("visibilitychange", () => {
@@ -781,16 +788,17 @@ $("loop").onclick = () => {
       show("warning", tr("所选范围太短，请增加小节。"));
       return;
     }
-    player.pause(true);
     player.loop = { from, to, a, b };
-    player.pos = player.loop.a;
+    player.seek(a);
     persist();
-    player.play();
+    if (!player.playing) player.play();
     close();
   };
   if (l)
     $("cancel").onclick = () => {
-      player.restart(() => (player.loop = null));
+      const t = player.time;
+      player.loop = null;
+      player.seek(t);
       persist();
       render();
       close();
