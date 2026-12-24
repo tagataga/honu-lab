@@ -14,14 +14,9 @@ const ios =
 // Check independently of the Worker, which can also stop without an error.
 function watchPlayback(player, lastTick) {
   const { ctx, bus } = player;
-  let time = ctx.currentTime,
-    stalled = 0;
-  return setInterval(() => {
-    if (document.hidden) {
-      stalled = 0;
-      return;
-    }
-    if (performance.now() - lastTick() > 65) player.schedule();
+  let time, stalled, monitor;
+  const check = () => {
+    if (lastTick && performance.now() - lastTick() > 65) player.schedule();
     if (!player.playing || player.bus !== bus) return;
     if (ctx.currentTime !== time) {
       time = ctx.currentTime;
@@ -34,12 +29,25 @@ function watchPlayback(player, lastTick) {
     if (stalled === 8) {
       const recover = async () => {
         if (ctx.state === "running") await ctx.suspend();
-        if (player.playing && player.bus === bus && !document.hidden)
-          await ctx.resume();
+        // A visibility change during suspend must not strand audible playback.
+        if (player.playing && player.bus === bus) await ctx.resume();
       };
       recover().catch(() => {});
     } else if (stalled === 42) player.resetAudio();
-  }, 60);
+  };
+  const update = () => {
+    clearInterval(monitor);
+    if (document.hidden) return;
+    stalled = 0;
+    time = ctx.currentTime;
+    monitor = setInterval(check, 60);
+  };
+  document.addEventListener("visibilitychange", update);
+  update();
+  return () => {
+    document.removeEventListener("visibilitychange", update);
+    clearInterval(monitor);
+  };
 }
 export function createClock(player, autonomous = false) {
   let last = performance.now();
@@ -47,68 +55,102 @@ export function createClock(player, autonomous = false) {
     last = performance.now();
     player.schedule();
   };
-  const monitor = ios ? watchPlayback(player, () => last) : null;
-  // The audio thread owns transport. This timer only mirrors position/end
-  // to the UI and Media Session; suspending it cannot drop notes.
-  if (autonomous) {
-    const status = setInterval(tick, 60);
-    return () => {
-      clearInterval(status);
-      clearInterval(monitor);
-    };
-  }
+  const stopMonitor = ios
+    ? watchPlayback(player, autonomous ? null : () => last)
+    : null;
   let worker, interval;
-  const fallback = () => {
-    worker?.terminate();
+  function stopWorker() {
+    if (!worker) return;
+    worker.onerror = worker.onmessage = null;
+    worker.terminate();
     worker = null;
-    interval = setInterval(tick, 32);
-  };
-  try {
-    const url = URL.createObjectURL(
-      new Blob(["setInterval(()=>postMessage(0),28)"], {
-        type: "text/javascript",
-      }),
-    );
-    try {
-      worker = new Worker(url);
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-    worker.onmessage = tick;
-    worker.onerror = fallback;
-  } catch {
-    fallback();
   }
-  return () => {
+  // Worklet events own transport. Its low-frequency timer only backs up end
+  // detection. The compatibility scheduler must stay inside its lookahead.
+  const foreground = autonomous ? 250 : 50;
+  const background = autonomous ? 1000 : 450;
+  const update = () => {
+    const ms = document.hidden ? background : foreground;
     if (worker) {
-      worker.onerror = null;
-      worker.terminate();
+      try {
+        worker.postMessage(ms);
+        return;
+      } catch {
+        stopWorker();
+      }
     }
     clearInterval(interval);
-    clearInterval(monitor);
+    interval = setInterval(tick, ms);
   };
+  if (!autonomous) {
+    try {
+      const url = URL.createObjectURL(
+        new Blob(
+          [
+            `let timer;
+          onmessage = ({data}) => {
+            clearInterval(timer);
+            timer = setInterval(() => postMessage(0), data);
+          };`,
+          ],
+          { type: "text/javascript" },
+        ),
+      );
+      try {
+        worker = new Worker(url);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      worker.onmessage = tick;
+      worker.onerror = () => {
+        stopWorker();
+        update();
+      };
+    } catch {
+      stopWorker();
+    }
+  }
+  document.addEventListener("visibilitychange", update);
+  update();
+  return () => {
+    document.removeEventListener("visibilitychange", update);
+    stopWorker();
+    clearInterval(interval);
+    stopMonitor?.();
+  };
+}
+function setAudioSession(type) {
+  safe(() => {
+    const audio = navigator.audioSession;
+    if (audio && audio.type !== type) audio.type = type;
+  });
 }
 export function setupMedia(player) {
   const session = navigator.mediaSession;
-  let last = -Infinity;
+  if (!player.playing) setAudioSession("auto");
+  const suspendIdle = () => {
+    if (player.playing) return;
+    setAudioSession("auto");
+    player.suspendAudio(true);
+  };
   const resume = () => {
-    if (!player.playing) return;
+    if (document.hidden || !player.playing) return;
     if (player.ctx.state !== "running") player.ctx.resume().catch(() => {});
     player.schedule();
+    if (player.playing) player.position(true);
   };
-  document.addEventListener("visibilitychange", resume);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) return resume();
+    if (!player.playing) return suspendIdle();
+    if (!player.audible) return player.pause();
+    player.schedule(); // Fill the longer lookahead before slowing the Worker.
+  });
+  window.addEventListener("pagehide", suspendIdle);
+  document.addEventListener("freeze", suspendIdle);
   window.addEventListener("pageshow", resume);
-  player.activate = () => {
-    safe(() => {
-      const audio = navigator.audioSession;
-      if (audio && audio.type !== "playback") audio.type = "playback";
-    });
-  };
-  player.position = (force = false) => {
+  player.activate = () => setAudioSession("playback");
+  player.position = () => {
     if (!session || !player.score) return;
-    const now = performance.now();
-    if (!force && now - last < 500) return;
-    last = now;
     const duration = player.score.duration;
     safe(() =>
       session.setPositionState({
@@ -119,11 +161,13 @@ export function setupMedia(player) {
     );
   };
   player.state = () => {
+    if (!player.playing) setAudioSession("auto");
     if (session)
       safe(
         () => (session.playbackState = player.playing ? "playing" : "paused"),
       );
     player.position(true);
+    player.onStateChange?.();
   };
   if (!session) return;
   const bar = (delta) => {
@@ -168,6 +212,5 @@ export function setupMedia(player) {
         album: "Honu Lab",
         artwork,
       });
-      player.state();
     });
 }

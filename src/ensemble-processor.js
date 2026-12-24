@@ -53,6 +53,7 @@ class Ensemble extends AudioWorkletProcessor {
         break;
       case "play":
         this.playing = true;
+        this.run = data.run;
         this.stop = data.stop;
         this.loop = data.loop;
         this.rate = data.rate;
@@ -150,6 +151,32 @@ class Ensemble extends AudioWorkletProcessor {
       );
     v.last = 0;
   }
+  // Advance the envelope and sample cursor in blocks. No PCM reads or filter
+  // work while muted, and unmuting still picks up a sustained note in place.
+  advanceMuted(v, frames, held) {
+    const s = v.sample;
+    v.phase += v.step * frames;
+    if (s && v.phase >= s.b) {
+      if (v.track.drum || s.b <= s.a) {
+        v.active = false;
+        return;
+      }
+      v.phase = s.a + ((v.phase - s.a) % (s.b - s.a));
+    }
+    const released = frames - held;
+    if (v.attacking && held) {
+      const rise = Math.min(held, Math.ceil((v.peak - v.level) / v.rise));
+      v.level = Math.min(v.peak, v.level + v.rise * rise);
+      v.attacking = v.level < v.peak;
+      held -= rise;
+    }
+    if (held) v.level *= v.decay ** held;
+    if (released) {
+      v.level *= v.release ** released;
+      if (v.level < 0.00001) v.active = false;
+    }
+    v.last = 0;
+  }
   render(left, right, from, to, pos, step) {
     const end = Math.min(this.stop, pos + (to - from) * step);
     for (let i = 0; i < this.tracks.length; i++) {
@@ -177,9 +204,19 @@ class Ensemble extends AudioWorkletProcessor {
       if (!v.active) continue;
       const s = v.sample,
         track = v.track;
+      const releaseAt = from + Math.round((v.end - pos) / step);
+      if (track.gain < 0.00001 && track.target === 0) {
+        const start = from + v.offset;
+        this.advanceMuted(
+          v,
+          to - start,
+          Math.max(0, Math.min(releaseAt, to) - start),
+        );
+        v.offset = 0;
+        continue;
+      }
       const l = track.gain * track.left,
         r = track.gain * track.right;
-      const releaseAt = from + Math.round((v.end - pos) / step);
       for (let j = from + v.offset; j < to; j++) {
         if (j >= releaseAt) {
           v.level *= v.release;
@@ -217,6 +254,11 @@ class Ensemble extends AudioWorkletProcessor {
       }
       v.offset = 0;
     }
+    if (!this.met && this.click <= 0.0001) {
+      while (this.beat < this.clicks.length && this.clicks[this.beat] < end)
+        this.beat += 2;
+      return;
+    }
     for (let j = from; j < to; j++) {
       while (
         this.beat < this.clicks.length &&
@@ -252,12 +294,14 @@ class Ensemble extends AudioWorkletProcessor {
       if (pos >= this.stop - 1e-9) {
         if (!this.loop) {
           this.playing = false;
+          this.port.postMessage({ type: "ended", run: this.run });
           break;
         }
         pos =
           this.loop.a +
           (Math.max(0, pos - this.stop) % (this.stop - this.loop.a));
         this.rewind(this.loop.a);
+        this.port.postMessage({ type: "loop", run: this.run });
       }
       const to = Math.min(
         left.length,

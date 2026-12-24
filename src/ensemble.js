@@ -46,7 +46,7 @@ function compile(score, panFor) {
   return { data: { type: "score", samples, tracks, clicks }, buffers };
 }
 
-export async function createEnsemble(ctx, panFor, fail) {
+export async function createEnsemble(ctx, panFor, fail, notify) {
   const url = URL.createObjectURL(
     new Blob([__PROCESSOR__], { type: "text/javascript" }),
   );
@@ -69,6 +69,11 @@ export async function createEnsemble(ctx, panFor, fail) {
   });
   node.onprocessorerror = fail;
   let current, tones;
+  // A previous run's end can be in flight while the user seeks or restarts.
+  let run = 0;
+  node.port.onmessage = ({ data }) => {
+    if (data.run === run) notify(data.type);
+  };
   const send = (msg) => node.port.postMessage(msg);
   return {
     node,
@@ -84,7 +89,7 @@ export async function createEnsemble(ctx, panFor, fail) {
       tones = key;
     },
     play({ anchor, pos, rate, loop, stop }) {
-      send({ type: "play", anchor, pos, rate, loop, stop });
+      send({ type: "play", run: ++run, anchor, pos, rate, loop, stop });
     },
     rate({ anchor, pos, rate }) {
       send({ type: "rate", anchor, pos, rate });
@@ -97,10 +102,12 @@ export async function createEnsemble(ctx, panFor, fail) {
       });
     },
     pause() {
+      run++;
       send({ type: "pause" });
     },
     dispose() {
       node.onprocessorerror = null;
+      node.port.onmessage = null;
       node.disconnect();
       send({ type: "dispose" });
       node.port.close();

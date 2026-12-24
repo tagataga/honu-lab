@@ -219,8 +219,8 @@ function load(data, record) {
   if (score?.reference && !score.reference.sheet) removePaper();
   referenceVersion++;
   invalidateSheet();
+  player.load(data);
   score = data;
-  player.load(score);
 
   score.historyId = record?.id;
   restore(player, record?.settings, tones);
@@ -419,9 +419,10 @@ function sync(store = true) {
   });
   updateMixer();
   if (store) persist();
-  lastTime = -1;
+  render();
 }
 $("reset").onclick = () => {
+  if (!player.playing) player.setRate(1);
   player.restart(() => {
     player.rate = 1;
     player.loop = null;
@@ -450,8 +451,7 @@ function size() {
   document.querySelector(".headArea").style.width = w + "px";
   view = { w, count: w < 310 ? 2 : w < 580 ? 4 : w < 770 ? 6 : 8 };
   lastPage = -1;
-  lastTime = -1;
-  draw();
+  render();
 }
 function newPage(page) {
   let bars = score.bars.slice(page, page + view.count);
@@ -542,7 +542,6 @@ function paint(r, t) {
   }
 }
 function draw() {
-  if (document.hidden) return;
   const t = Math.min(player.time, score.duration);
   if (wasPlaying === player.playing && t === lastTime) return;
   if (wasPlaying !== player.playing) {
@@ -555,11 +554,6 @@ function draw() {
   }
   lastTime = t;
   barIdx = locate(score.bars, t + 0.000001, "t");
-  const page = Math.floor(barIdx / view.count) * view.count;
-  if (lastPage !== page) {
-    lastPage = page;
-    newPage(page);
-  }
   const bar = score.bars[barIdx];
   show("current", clock(t, t === score.duration));
   show(
@@ -577,24 +571,52 @@ function draw() {
       (100 * (loop.b - loop.a)) / score.duration + "%";
   }
   range($("seek"), Math.round((10000 * t) / score.duration));
+  if (document.hidden || frozen) return;
+  const page = Math.floor(barIdx / view.count) * view.count;
+  if (lastPage !== page) {
+    lastPage = page;
+    newPage(page);
+  }
   $("needle").style.transform =
     "translateX(" + Math.min(view.w - 2, view.x(score.beats(t))) + "px)";
   rows.forEach((r) => paint(r, t));
   follow(t);
 }
-let animation;
+let animation = null,
+  frozen = false;
+function stopFrame() {
+  if (animation !== null) cancelAnimationFrame(animation);
+  animation = null;
+}
 function frame() {
-  if (document.hidden) return;
+  animation = null;
+  if (document.hidden || frozen || !player.playing) return;
   draw();
   animation = requestAnimationFrame(frame);
 }
+function render() {
+  lastTime = -1;
+  draw();
+  if (document.hidden || frozen || !player.playing) stopFrame();
+  else if (animation === null) animation = requestAnimationFrame(frame);
+}
+player.onStateChange = render;
+function freeze() {
+  frozen = true;
+  stopFrame();
+}
+function thaw() {
+  frozen = false;
+  render();
+}
 document.addEventListener("visibilitychange", () => {
-  cancelAnimationFrame(animation);
-  if (!document.hidden) {
-    lastTime = -1;
-    frame();
-  }
+  if (document.hidden) stopFrame();
+  else thaw();
 });
+window.addEventListener("pagehide", freeze);
+document.addEventListener("freeze", freeze);
+window.addEventListener("pageshow", thaw);
+document.addEventListener("resume", thaw);
 window.addEventListener("online", () => player.prepareSounds());
 $("mix").addEventListener("click", (e) => {
   let el = e.target.closest(".seekable");
@@ -603,7 +625,6 @@ $("mix").addEventListener("click", (e) => {
     let q = view.start + (view.end - view.start) * frac;
     if (el.id === "ruler") q = score.bars[locate(score.bars, q, "q")].q;
     player.seek(score.seconds(q));
-    lastTime = -1;
   }
 });
 function toggle() {
@@ -626,6 +647,7 @@ $("met").onclick = () => {
   player.met = !player.met;
   pressed($("met"), player.met);
   player.mix();
+  render();
   tell("节拍器已" + (player.met ? "开启" : "关闭"));
 };
 function volume(v) {
@@ -634,7 +656,7 @@ function volume(v) {
   range($("volume"), Math.round(v * 100));
   show("percent", Math.round(v * 100) + "%");
   $("speaker").innerHTML = ico(v ? "Volume2" : "VolumeX", 20);
-  lastTime = -1;
+  render();
 }
 $("volume").oninput = (e) => volume(e.target.value / 100);
 $("speaker").onclick = () => {
@@ -675,6 +697,7 @@ function setRate(rate) {
   player.setRate(rate);
   persist();
   syncRate();
+  render();
 }
 for (const rate of [0.5, 0.65, 0.75, 0.85, 0.9, 1, 1.1, 1.25, 1.5, 2]) {
   const btn = document.createElement("button");
@@ -758,19 +781,18 @@ $("loop").onclick = () => {
       show("warning", tr("所选范围太短，请增加小节。"));
       return;
     }
-    player.pause();
+    player.pause(true);
     player.loop = { from, to, a, b };
     player.pos = player.loop.a;
     persist();
     player.play();
     close();
-    lastTime = -1;
   };
   if (l)
     $("cancel").onclick = () => {
       player.restart(() => (player.loop = null));
       persist();
-      lastTime = -1;
+      render();
       close();
     };
 };
@@ -1158,7 +1180,6 @@ for (const item of document.querySelectorAll(
   controlsObserver.observe(item, { box: "border-box" });
 window.addEventListener("resize", fitPlayer);
 new ResizeObserver(size).observe($("mix"));
-frame();
 
 if (__SITE__ && "serviceWorker" in navigator)
   navigator.serviceWorker

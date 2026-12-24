@@ -37,11 +37,12 @@ export function showPdf(file) {
   sheets.textContent = tr("正在打开 PDF…");
   view.replaceChildren(sheets);
   let loading,
-    doc,
+    pageCount = 0,
     first = 1,
     count = 1,
     revision = 0,
-    closed = false;
+    parked = document.hidden,
+    needsDraw = true;
   const active = new Set();
   function cancel() {
     revision++;
@@ -58,17 +59,38 @@ export function showPdf(file) {
   }
   async function draw() {
     cancel();
+    needsDraw = true;
+    if (parked) return;
     const turn = revision;
-    const last = Math.min(first + count - 1, doc.numPages);
-    el("pdfPages").textContent =
-      (last === first ? first : first + "–" + last) + " / " + doc.numPages;
-    el("pdfPrev").disabled = first === 1;
-    el("pdfNext").disabled = last === doc.numPages;
-    el("pdfSingle").setAttribute("aria-pressed", count === 1);
-    el("pdfSpread").setAttribute("aria-pressed", count === 2);
-    el("pdfSpread").disabled = doc.numPages === 1;
-    const pages = [];
     try {
+      if (!loading) {
+        const [open, bytes] = await Promise.all([
+          (library ??= loadLibrary().catch((e) => {
+            library = null;
+            throw e;
+          })),
+          file.arrayBuffer(),
+        ]);
+        if (turn !== revision) return;
+        loading = open(new Uint8Array(bytes));
+      }
+      const doc = await loading.promise;
+      if (turn !== revision) return;
+      if (!pageCount) {
+        pageCount = doc.numPages;
+        count =
+          pageCount > 1 && (view.clientWidth || innerWidth) >= 680 ? 2 : 1;
+        tools.hidden = false;
+      }
+      const last = Math.min(first + count - 1, pageCount);
+      el("pdfPages").textContent =
+        (last === first ? first : first + "–" + last) + " / " + pageCount;
+      el("pdfPrev").disabled = first === 1;
+      el("pdfNext").disabled = last === pageCount;
+      el("pdfSingle").setAttribute("aria-pressed", count === 1);
+      el("pdfSpread").setAttribute("aria-pressed", count === 2);
+      el("pdfSpread").disabled = pageCount === 1;
+      const pages = [];
       for (let number = first; number <= last; number++) {
         const page = await doc.getPage(number);
         if (turn !== revision) return;
@@ -101,6 +123,7 @@ export function showPdf(file) {
       release();
       sheets.append(...pages);
       view.scrollTop = view.scrollLeft = 0;
+      needsDraw = false;
     } catch (e) {
       if (turn === revision) error();
     }
@@ -112,43 +135,48 @@ export function showPdf(file) {
     draw();
   }
   sheets.onclick = () => sheets.classList.toggle("zoom");
-  async function start() {
-    const [open, bytes] = await Promise.all([
-      (library ??= loadLibrary().catch((e) => {
-        library = null;
-        throw e;
-      })),
-      file.arrayBuffer(),
-    ]);
-    if (closed) return;
-    loading = open(new Uint8Array(bytes));
-    doc = await loading.promise;
-    if (closed) return;
-    tools.hidden = false;
-    el("pdfPrev").onclick = () => {
-      first = Math.max(1, first - count);
+  el("pdfPrev").onclick = () => {
+    first = Math.max(1, first - count);
+    draw();
+  };
+  el("pdfNext").onclick = () => {
+    if (first + count <= pageCount) {
+      first += count;
       draw();
-    };
-    el("pdfNext").onclick = () => {
-      if (first + count <= doc.numPages) {
-        first += count;
-        draw();
-      }
-    };
-    el("pdfSingle").onclick = () => layout(1);
-    el("pdfSpread").onclick = () => layout(2);
-    layout(doc.numPages > 1 && (view.clientWidth || innerWidth) >= 680 ? 2 : 1);
-  }
-  start().catch(() => {
-    if (!closed) error();
-  });
-  return () => {
-    closed = true;
+    }
+  };
+  el("pdfSingle").onclick = () => layout(1);
+  el("pdfSpread").onclick = () => layout(2);
+  // Keep the visible canvases, page number and zoom. Reopen the decoder only
+  // for a new page or an interrupted render, never just to show cached pixels.
+  function park() {
+    parked = true;
     cancel();
+    loading?.destroy().catch(() => {});
+    loading = null;
+  }
+  function restore() {
+    if (document.hidden) return park();
+    if (!parked) return;
+    parked = false;
+    if (needsDraw) draw();
+  }
+  document.addEventListener("visibilitychange", restore);
+  window.addEventListener("pagehide", park);
+  document.addEventListener("freeze", park);
+  window.addEventListener("pageshow", restore);
+  document.addEventListener("resume", restore);
+  draw();
+  return () => {
+    document.removeEventListener("visibilitychange", restore);
+    window.removeEventListener("pagehide", park);
+    document.removeEventListener("freeze", park);
+    window.removeEventListener("pageshow", restore);
+    document.removeEventListener("resume", restore);
+    park();
     release();
     tools.hidden = true;
     for (const id of ["pdfPrev", "pdfNext", "pdfSingle", "pdfSpread"])
       el(id).onclick = null;
-    loading?.destroy().catch(() => {});
   };
 }

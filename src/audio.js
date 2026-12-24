@@ -39,6 +39,36 @@ export class Player {
     this.master = 0.76;
     this.met = false;
     this.playing = false;
+    this.suspendTimer = null;
+    this.fading = new Map();
+  }
+  get audible() {
+    return (
+      this.master > 0 &&
+      (this.met || this.score.parts.some((p) => p.on && p.vol > 0))
+    );
+  }
+  cancelPendingSuspend() {
+    clearTimeout(this.suspendTimer);
+    this.suspendTimer = null;
+  }
+  disconnectFading() {
+    for (const [bus, timer] of this.fading) {
+      clearTimeout(timer);
+      bus.disconnect();
+    }
+    this.fading.clear();
+  }
+  suspendAudio(immediate = false) {
+    this.cancelPendingSuspend();
+    if (this.playing || !this.ctx) return;
+    if (!immediate) {
+      this.suspendTimer = setTimeout(() => this.suspendAudio(true), 200);
+      return;
+    }
+    this.disconnectFading();
+    if (this.ctx.state === "running" || this.ctx.state === "interrupted")
+      this.ctx.suspend().catch(() => {});
   }
   load(score) {
     this.pause();
@@ -63,8 +93,24 @@ export class Player {
     if (this.ctx) return;
     const c = (this.ctx = new AudioContext()),
       comp = c.createDynamicsCompressor();
+    c.onstatechange = () => {
+      // A delayed resume can complete after pause or pagehide.
+      if (!this.playing && this.suspendTimer === null && c.state === "running")
+        this.suspendAudio(true);
+    };
     if (c.audioWorklet && typeof AudioWorkletNode !== "undefined") {
-      this.loadingEngine = createEnsemble(c, panFor, () => this.fallback(c))
+      this.loadingEngine = createEnsemble(
+        c,
+        panFor,
+        () => this.fallback(c),
+        (type) => {
+          if (!this.playing || this.ctx !== c) return;
+          if (type === "ended") {
+            this.pos = this.stop;
+            this.pause();
+          } else if (type === "loop") this.position?.(true);
+        },
+      )
         .then((engine) => {
           if (this.ctx !== c) {
             engine.dispose();
@@ -104,7 +150,7 @@ export class Player {
   fallback(ctx) {
     if (ctx !== this.ctx) return;
     const resume = this.playing;
-    this.pause();
+    this.pause(true);
     this.engine?.dispose();
     this.engine = this.loadingEngine = null;
     if (resume) this.play();
@@ -120,7 +166,7 @@ export class Player {
         this.pos = this.time;
         this.anchor = this.ctx.currentTime;
         this.mix();
-        this.engine.play(this);
+        if (this.playing) this.engine.play(this);
       } catch {
         this.fallback(this.ctx);
       }
@@ -138,7 +184,13 @@ export class Player {
     return this.loop?.b ?? this.score.duration;
   }
   play() {
+    this.cancelPendingSuspend();
     if (this.playing) return;
+    if (document.hidden && !this.audible) {
+      this.suspendAudio(true);
+      this.state?.();
+      return;
+    }
     this.activate?.();
     this.init();
     if (this.pos >= this.stop - 0.001 || this.pos < (this.loop?.a ?? 0))
@@ -162,6 +214,7 @@ export class Player {
           this.engine.prepare(this.score);
           this.engine.node.connect(bus);
           this.mix();
+          if (!this.playing) return;
           this.anchor = c.currentTime + 0.035;
           this.engine.play(this);
         } catch {
@@ -183,27 +236,32 @@ export class Player {
       const ch = {
         gain,
         expression,
+        skipped: [],
         index: locate(p.notes, this.pos, "until"),
       };
       resetControls(ch, p, this.pos);
       return ch;
     });
     this.tickIndex = locate(this.score.clicks, this.pos, "t");
+    this.skippedClicks = [];
+    this.loopPass = 0;
     this.playing = true;
-    this.mix();
     this.cursorTime = this.anchor = c.currentTime + 0.026;
     this.cursorStart = this.pos;
+    this.mix();
+    if (!this.playing) return;
     this.schedule();
     this.stopClock = createClock(this);
     this.state?.();
   }
-  pause() {
+  pause(restarting = false) {
     if (!this.playing) return;
     this.pos = Math.min(this.time, this.stop);
     this.playing = false;
     this.stopClock?.();
-    this.state?.();
-    let old = this.bus;
+    this.stopClock = null;
+    const old = this.bus;
+    this.bus = null;
     if (this.engine) {
       this.engine.pause();
       this.engine.node.disconnect();
@@ -211,12 +269,26 @@ export class Player {
     old.gain.setTargetAtTime(0, this.ctx.currentTime, 0.004);
     for (const source of this.running.keys())
       source.stop(this.ctx.currentTime + 0.032);
-    setTimeout(() => old.disconnect(), 42);
+    if (document.hidden) old.disconnect();
+    else {
+      const timer = setTimeout(() => {
+        old.disconnect();
+        this.fading.delete(old);
+      }, 42);
+      this.fading.set(old, timer);
+    }
+    if (!restarting) {
+      this.suspendAudio(document.hidden);
+      this.state?.();
+    }
   }
   resetAudio() {
     // A pending resume may never settle. Keep the position and let the
     // next user gesture create a new context.
     this.pause();
+    this.cancelPendingSuspend();
+    this.disconnectFading();
+    this.ctx.onstatechange = null;
     this.engine?.dispose();
     this.engine = this.loadingEngine = null;
     this.ctx.close().catch(() => {});
@@ -225,18 +297,21 @@ export class Player {
   }
   seek(t) {
     const resume = this.playing;
-    this.pause();
+    this.pause(true);
     this.pos = Math.max(0, Math.min(t, this.score.duration));
     if (this.loop && (this.pos < this.loop.a || this.pos >= this.loop.b)) {
       this.loop = null;
       this.onLoopChange?.();
     }
     if (resume) this.play();
-    else this.position?.(true);
+    else {
+      this.position?.(true);
+      this.onStateChange?.();
+    }
   }
   restart(fn) {
     const resume = this.playing;
-    this.pause();
+    this.pause(true);
     fn();
     if (resume) this.play();
   }
@@ -252,22 +327,27 @@ export class Player {
       return;
     }
     if (!this.playing || this.ctx.currentTime < this.anchor) {
-      this.restart(() => (this.rate = rate));
-      this.position?.(true);
+      if (this.playing) this.restart(() => (this.rate = rate));
+      else {
+        this.rate = rate;
+        this.position?.(true);
+      }
       return;
     }
     // Keep sounding notes alive. Only future notes and clicks need requeuing.
     const now = this.ctx.currentTime;
     const pos = this.timeAt(now);
+    const scale = this.rate / rate;
     for (const [source, voice] of this.running) {
       if (voice.at > now) {
         source.stop(now);
         this.running.delete(source);
-      } else voice.retime?.(now, this.rate / rate);
+      } else voice.retime?.(now, scale);
     }
     this.rate = rate;
     this.pos = this.cursorStart = pos;
     this.anchor = this.cursorTime = now;
+    this.loopPass = 0;
     const next = (events) => {
       const i = locate(events, pos, "t");
       return events[i]?.t <= pos ? i + 1 : i;
@@ -277,43 +357,69 @@ export class Player {
       ch.expression.gain.cancelScheduledValues(now);
       resetControls(ch, part, pos);
       ch.index = next(part.notes);
+      // Future events are queued again. Retain only sounding muted notes.
+      ch.skipped = ch.skipped.filter((n) => n.at <= now && n.end > now);
+      for (const n of ch.skipped) n.end = now + (n.end - now) * scale;
     });
+    this.skippedClicks = [];
     this.tickIndex = next(this.score.clicks);
     this.schedule();
     this.position?.(true);
   }
   mix() {
-    let solo = this.score.parts.some((p) => p.solo);
-    this.score.parts.forEach((p, i) => {
-      p.on = !p.mute && (!solo || p.solo);
-      if (this.playing && !this.engine && !this.loadingEngine)
-        this.channels[i].gain.gain.setTargetAtTime(
-          p.on ? p.vol : 0,
-          this.ctx.currentTime,
-          0.007,
-        );
+    const solo = this.score.parts.some((p) => p.solo);
+    for (const p of this.score.parts) p.on = !p.mute && (!solo || p.solo);
+    if (!this.playing) return;
+    if (document.hidden && !this.audible) return this.pause();
+    const now = this.ctx.currentTime;
+    this.out.gain.setTargetAtTime(this.master, now, 0.006);
+    if (this.loadingEngine) return;
+    if (this.engine) return this.engine.mix(this);
+    this.channels.forEach((ch, i) => {
+      const p = this.score.parts[i];
+      ch.gain.gain.setTargetAtTime(p.on ? p.vol : 0, now, 0.007);
+      if (!p.on || !p.vol) return;
+      for (const { note, at, end } of ch.skipped)
+        if (end > now)
+          this.sound(ch.expression, p, note, Math.max(now, at), end);
+      ch.skipped.length = 0;
     });
-    if (this.playing) {
-      if (this.engine) this.engine.mix(this);
-      else if (!this.loadingEngine)
-        this.tickBus.gain.setTargetAtTime(
-          +this.met,
-          this.ctx.currentTime,
-          0.006,
-        );
-      this.out.gain.setTargetAtTime(this.master, this.ctx.currentTime, 0.006);
+    this.tickBus.gain.setTargetAtTime(+this.met, now, 0.006);
+    if (this.met) {
+      for (const { beat, at } of this.skippedClicks)
+        if (at >= now) this.click(beat, at);
+      this.skippedClicks.length = 0;
     }
   }
   schedule() {
     if (!this.playing) return;
-    this.position?.();
     if (!this.loop && this.time >= this.stop) {
       this.pause();
       return;
     }
     if (this.engine || this.loadingEngine) return;
+    const now = this.ctx.currentTime;
+    if (this.loop) {
+      // The lookahead cursor can be several passes ahead of the audible one.
+      const elapsed = Math.max(0, now - this.anchor) * this.rate;
+      const pass = Math.floor(
+        (this.pos + elapsed - this.loop.a) / (this.loop.b - this.loop.a),
+      );
+      if (pass !== this.loopPass) {
+        this.loopPass = pass;
+        this.position?.(true);
+      }
+    }
+    for (const ch of this.channels) {
+      if (!ch.skipped.length) continue;
+      let active = 0;
+      for (const n of ch.skipped) if (n.end > now) ch.skipped[active++] = n;
+      ch.skipped.length = active;
+    }
+    if (this.skippedClicks[0]?.at < now)
+      this.skippedClicks = this.skippedClicks.filter((x) => x.at >= now);
     // Schedule both sides of a loop boundary against the same audio clock.
-    const horizon = this.ctx.currentTime + (document.hidden ? 1.9 : 0.18);
+    const horizon = now + (document.hidden ? 1.9 : 0.18);
     while (this.cursorTime < horizon) {
       const end = this.cursorTime + (this.stop - this.cursorStart) / this.rate;
       this.queue(
@@ -356,35 +462,30 @@ export class Player {
         );
       }
       while (ch.index < notes.length && notes[ch.index].t < ahead) {
-        let n = notes[ch.index++];
-        if (
-          n.end > this.cursorStart + 0.001 &&
-          at(Math.min(this.stop, n.end)) > this.ctx.currentTime
-        )
-          this.sound(
-            ch.expression,
-            part,
-            n,
-            Math.max(this.ctx.currentTime, at(n.t)),
-            at(Math.min(this.stop, n.end)),
-          );
+        const n = notes[ch.index++];
+        const end = at(Math.min(this.stop, n.end));
+        if (n.end <= this.cursorStart + 0.001 || end <= this.ctx.currentTime)
+          continue;
+        const start = Math.max(this.ctx.currentTime, at(n.t));
+        if (part.on && part.vol) this.sound(ch.expression, part, n, start, end);
+        else ch.skipped.push({ note: n, at: start, end });
       }
     });
     let clicks = this.score.clicks;
     while (this.tickIndex < clicks.length && clicks[this.tickIndex].t < ahead) {
-      let beat = clicks[this.tickIndex++];
+      const beat = clicks[this.tickIndex++],
+        start = at(beat.t);
       if (
-        beat.t >= this.cursorStart - 0.001 &&
-        at(beat.t) >= this.ctx.currentTime - 0.03
+        beat.t < this.cursorStart - 0.001 ||
+        start < this.ctx.currentTime - 0.03
       )
-        this.hit(
-          this.tickBus,
-          at(beat.t),
-          beat.accent ? 1430 : 980,
-          0.22,
-          0.065,
-        );
+        continue;
+      if (this.met) this.click(beat, start);
+      else this.skippedClicks.push({ beat, at: start });
     }
+  }
+  click(beat, at) {
+    this.hit(this.tickBus, at, beat.accent ? 1430 : 980, 0.22, 0.065);
   }
   track(source, at, retime) {
     const active = this.running;
