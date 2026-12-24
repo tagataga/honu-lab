@@ -71,10 +71,10 @@ function checkProcessor() {
   );
 }
 
-function instrument(worklet) {
+function instrument(worklet, desktop = false) {
   Object.defineProperties(navigator, {
-    platform: { value: "MacIntel" },
-    maxTouchPoints: { value: 5 },
+    platform: { value: desktop ? "Win32" : "MacIntel" },
+    maxTouchPoints: { value: desktop ? 0 : 5 },
     standalone: { value: worklet },
     audioSession: { value: {} },
   });
@@ -184,6 +184,174 @@ function instrument(worklet) {
     }
   };
   window.clocks = () => [...intervals.values()].sort((a, b) => a - b);
+}
+
+// Desktop (non-touch) restore regression: real Chrome playback, coalesced
+// freeze/resume + pageshow + visibilitychange suspends, 100 mixed transport
+// commands without duplicate clocks, and a permanently pending resume that
+// must time out, close the stale context and allow replay.
+async function verifyDesktop(browser) {
+  const p = await browser.newPage({ locale: "en-US", hasTouch: false });
+  p.setDefaultTimeout(6500);
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.addInitScript({
+    content: "(" + instrument.toString() + ")(true,true)",
+  });
+  // Give blob worklet modules a secure, non-opaque origin without a server.
+  const url = "http://localhost/";
+  await p.route(url, (route) =>
+    route.fulfill({
+      path: resolve(__dirname, "../outputs/Honu-Lab.html"),
+      contentType: "text/html; charset=utf-8",
+    }),
+  );
+  await p.goto(url);
+  const wait = (fn, arg) => p.waitForFunction(fn, arg, { polling: 25 });
+
+  await p.click("#play");
+  await wait(
+    () => ctx.currentTime > 0.2 && ctx.state === "running" && signal(),
+  );
+  assert.deepEqual(
+    await p.evaluate(() => [
+      !!window.engine,
+      navigator.audioSession.type,
+      navigator.mediaSession.playbackState,
+    ]),
+    [true, "playback", "playing"],
+  );
+
+  // Pause schedules one pending suspend; freeze, resume, pageshow and a
+  // visibilitychange must coalesce into exactly one ctx.suspend().
+  assert.deepEqual(
+    await p.evaluate(() => {
+      const before = suspends;
+      actions.pause();
+      document.dispatchEvent(new Event("freeze"));
+      document.dispatchEvent(new Event("resume"));
+      window.dispatchEvent(new Event("pageshow"));
+      hide(false);
+      return [suspends - before, delays.size];
+    }),
+    [1, 0],
+  );
+  await wait(() => ctx.state === "suspended");
+
+  // Simulate a delayed WebKit resume: recovery must finish without a second
+  // suspend and leave a single foreground clock.
+  await p.evaluate(() => {
+    window.resumes = 0;
+    const resume = ctx.resume.bind(ctx);
+    ctx.resume = () => {
+      window.resumes++;
+      return new Promise((done) => setTimeout(done, 300)).then(resume);
+    };
+    actions.play();
+    document.dispatchEvent(new Event("resume"));
+    window.dispatchEvent(new Event("pageshow"));
+    hide(false);
+  });
+  await wait(
+    () =>
+      window.resumes === 1 &&
+      ctx.state === "running" &&
+      navigator.mediaSession.playbackState === "playing",
+  );
+  // Desktop (non-touch) lookahead runs at 120 ms beside the 250 ms engine clock.
+  assert.deepEqual(await p.evaluate(() => [suspends, clocks(), delays.size]), [
+    1,
+    [120, 250],
+    0,
+  ]);
+
+  // 100 mixed button clicks, Space presses and mediaSession transport
+  // commands must end in playback with no duplicate clocks.
+  await p.evaluate(() => {
+    for (let i = 0; i < 100; i++) {
+      if (i % 3 === 0) $("#play").click();
+      else if (i % 3 === 1)
+        document.body.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            code: "Space",
+            key: " ",
+            bubbles: true,
+          }),
+        );
+      else i % 2 ? actions.play() : actions.pause();
+    }
+  });
+  // Drive to a deterministic playing state through the same mixed inputs.
+  await p.evaluate(() => actions.play());
+  await wait(
+    () =>
+      ctx.state === "running" &&
+      navigator.mediaSession.playbackState === "playing",
+  );
+  assert.deepEqual(
+    await p.evaluate(() => {
+      const unique = new Set(clocks());
+      return [unique.size, clocks().length];
+    }),
+    [2, 2],
+  );
+  await wait(() => signal());
+
+  // An active desktop clock stalls even though state still reports running.
+  await p.waitForTimeout(350);
+  await p.evaluate(() => {
+    Object.defineProperty(ctx, "currentTime", {
+      configurable: true,
+      value: ctx.currentTime,
+    });
+  });
+  await wait(() => resumes === 2);
+  await p.evaluate(() => delete ctx.currentTime);
+  await wait(() => ctx.state === "running" && signal());
+  await p.evaluate(async () => {
+    document.dispatchEvent(new Event("freeze"));
+    await ctx.suspend();
+    document.dispatchEvent(new Event("resume"));
+    window.dispatchEvent(new Event("pageshow"));
+  });
+  await wait(() => resumes === 3 && ctx.state === "running");
+
+  // A permanently pending resume must time out, close the stale context and
+  // allow replay on a fresh one.
+  await p.evaluate(async () => {
+    actions.pause();
+    await new Promise((done) => setTimeout(done, 250));
+    window.old = ctx;
+    window.old.resume = () => new Promise(() => {});
+    hide(true);
+    actions.play();
+  });
+  // Recovery times out after 2 s and resets, closing the stale context.
+  await wait(() => window.old.state === "closed");
+  await p.evaluate(() => {
+    hide(false);
+    actions.play();
+  });
+  await wait(() => ctx !== window.old && ctx.state === "running" && signal());
+  assert.deepEqual(
+    await p.evaluate(() => {
+      const unique = new Set(clocks());
+      return [
+        unique.size,
+        clocks().length,
+        navigator.mediaSession.playbackState,
+      ];
+    }),
+    [2, 2, "playing"],
+  );
+  assert(await p.evaluate(() => signal()));
+
+  assert(!(await p.evaluate(() => !!window.crashed)));
+  assert.deepEqual(errors, []);
+  await p.close();
+  console.log(
+    "Desktop: suspend coalescing, delayed resume, 100-command replay and stale-context timeout passed",
+  );
 }
 
 async function verify(browser, worklet) {
@@ -490,6 +658,10 @@ async function verify(browser, worklet) {
     $("#to").value = 1;
     $("#apply").click();
     actions.seekto({ seekTime: 2.6 });
+  });
+  // A suspended context publishes its initial position only after resume.
+  await wait(() => navigator.mediaSession.playbackState === "playing");
+  await p.evaluate(() => {
     positions.length = events.length = 0;
     hide(true);
   });
@@ -519,6 +691,7 @@ async function verify(browser, worklet) {
     hide(true);
     actions.play();
   });
+  await wait(() => navigator.mediaSession.playbackState === "playing");
   await wait(() => navigator.mediaSession.playbackState === "paused");
   await idle();
   assert.deepEqual(
@@ -534,6 +707,7 @@ async function verify(browser, worklet) {
     actions.seekto({ seekTime: positions.at(-1).duration - 0.35 });
     actions.play();
   });
+  await wait(() => navigator.mediaSession.playbackState === "playing");
   await wait(() => navigator.mediaSession.playbackState === "paused");
   await idle();
   await still();
@@ -622,6 +796,7 @@ async function verify(browser, worklet) {
     args: ["--mute-audio"],
   });
   try {
+    await verifyDesktop(browser);
     await verify(browser, true);
     await verify(browser, false);
   } finally {

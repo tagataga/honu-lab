@@ -38,8 +38,11 @@ export class Player {
     this.rate = 1;
     this.master = 0.76;
     this.met = false;
+    // playing is the intent behind the button; phase tracks the audio clock.
     this.playing = false;
+    this.phase = "paused";
     this.suspendTimer = null;
+    this.recovering = null;
     this.fading = new Map();
   }
   get audible() {
@@ -51,6 +54,56 @@ export class Player {
   cancelPendingSuspend() {
     clearTimeout(this.suspendTimer);
     this.suspendTimer = null;
+  }
+  // One shared entry for every recovery trigger: a suspended or interrupted
+  // context, returning to the page, a frozen clock, or a play that never took.
+  recover(force = false) {
+    if (!this.playing || !this.ctx) return Promise.resolve();
+    const ctx = this.ctx,
+      bus = this.bus;
+    // Concurrent triggers share one in-flight recovery bound to ctx and bus.
+    if (this.recovering?.ctx === ctx && this.recovering?.bus === bus)
+      return this.recovering.promise;
+    this.cancelPendingSuspend();
+    if (this.phase !== "starting") {
+      this.phase = "recovering";
+      this.state?.();
+    }
+    const promise = (async () => {
+      let timer;
+      try {
+        await Promise.race([
+          (async () => {
+            if (force || ctx.state !== "running") {
+              // WebKit can report "running" with a frozen clock: cycle once.
+              if (ctx.state === "running") await ctx.suspend();
+              if (!this.playing || this.ctx !== ctx || this.bus !== bus) return;
+              await ctx.resume();
+            }
+            // A stale callback must never touch a newer playback.
+            if (!this.playing || this.ctx !== ctx || this.bus !== bus) return;
+            // onstatechange -> settled() may already have published.
+            if (this.phase === "playing" && ctx.state === "running") return;
+            if (ctx.state !== "running") throw Error("Audio clock unavailable");
+            this.settled(ctx, bus);
+          })(),
+          new Promise((_, reject) => {
+            timer = setTimeout(
+              () => reject(Error("Audio recovery timed out")),
+              2000,
+            );
+          }),
+        ]);
+      } catch {
+        if (this.playing && this.ctx === ctx && this.bus === bus)
+          this.resetAudio();
+      } finally {
+        clearTimeout(timer);
+        if (this.recovering?.promise === promise) this.recovering = null;
+      }
+    })();
+    this.recovering = { ctx, bus, promise };
+    return promise;
   }
   disconnectFading() {
     for (const [bus, timer] of this.fading) {
@@ -71,12 +124,14 @@ export class Player {
       this.ctx.suspend().catch(() => {});
   }
   load(score) {
+    const replacing = !!this.score;
     this.pause();
     this.score = score;
     this.pos = 0;
     this.loop = null;
     this.rate = 1;
     this.reset();
+    if (replacing) this.position?.(true);
   }
   reset() {
     this.score.parts.forEach((p, i) =>
@@ -94,9 +149,16 @@ export class Player {
     const c = (this.ctx = new AudioContext()),
       comp = c.createDynamicsCompressor();
     c.onstatechange = () => {
-      // A delayed resume can complete after pause or pagehide.
-      if (!this.playing && this.suspendTimer === null && c.state === "running")
-        this.suspendAudio(true);
+      if (this.ctx !== c) return;
+      if (!this.playing) {
+        // A delayed resume can complete after pause or pagehide.
+        if (this.suspendTimer === null && c.state === "running")
+          this.suspendAudio(true);
+        return;
+      }
+      // Suspended or interrupted mid-play: one shared recovery entry.
+      if (c.state === "running") this.settled(c, this.bus);
+      else this.recover();
     };
     if (c.audioWorklet && typeof AudioWorkletNode !== "undefined") {
       this.loadingEngine = createEnsemble(
@@ -108,7 +170,11 @@ export class Player {
           if (type === "ended") {
             this.pos = this.stop;
             this.pause();
-          } else if (type === "loop") this.position?.(true);
+          } else if (type === "loop" && this.loop) {
+            // The render thread can wrap one quantum ahead of currentTime.
+            const t = this.time;
+            this.position?.(true, this.loop.b - t < 0.03 * this.rate ? this.loop.a : t);
+          }
         },
       )
         .then((engine) => {
@@ -166,7 +232,14 @@ export class Player {
         this.pos = this.time;
         this.anchor = this.ctx.currentTime;
         this.mix();
-        if (this.playing) this.engine.play(this);
+        if (this.playing) {
+          this.engine.play(this);
+          // Engine ready while starting: publish once the clock is running.
+          if (this.phase === "starting" && this.ctx.state === "running") {
+            this.phase = "playing";
+            this.state?.();
+          }
+        }
       } catch {
         this.fallback(this.ctx);
       }
@@ -185,7 +258,14 @@ export class Player {
   }
   play() {
     this.cancelPendingSuspend();
-    if (this.playing) return;
+    if (this.playing) {
+      // The intent is set but audio never started (or Web froze the clock
+      // while still reporting "running"). Retry through the shared path.
+      const ctx = this.ctx;
+      if (ctx && (ctx.state !== "running" || this.clockStalled))
+        this.recover(true);
+      return;
+    }
     if (document.hidden && !this.audible) {
       this.suspendAudio(true);
       this.state?.();
@@ -198,16 +278,19 @@ export class Player {
     const c = this.ctx;
     this.running = new Map();
     const bus = (this.bus = c.createGain());
-    c.resume().catch(() => {
-      if (this.bus === bus) this.pause();
-    });
+    this.playing = true;
+    this.phase = "starting";
+    this.clockStalled = false;
+    this.channels = null;
+    this.anchor = Infinity;
+    this.onStateChange?.();
     this.bus.connect(this.out);
     this.bus.connect(this.room);
+    // The shared recovery path owns resume and its timeout; a context that
+    // is already running keeps the synchronous start below.
+    if (c.state !== "running") this.recover(true);
     if (this.loadingEngine || this.engine) {
-      this.playing = true;
-      this.anchor = Infinity;
       this.stopClock = createClock(this, true);
-      this.state?.();
       const start = () => {
         if (!this.playing || this.bus !== bus || !this.engine) return;
         try {
@@ -215,13 +298,13 @@ export class Player {
           this.engine.node.connect(bus);
           this.mix();
           if (!this.playing) return;
-          this.anchor = c.currentTime + 0.035;
-          this.engine.play(this);
+          this.settled(c, bus);
         } catch {
           this.fallback(c);
         }
       };
       if (this.loadingEngine) this.loadingEngine.then(start);
+      // start() -> settled() publishes synchronously when ctx is already running.
       else start();
       return;
     }
@@ -245,19 +328,66 @@ export class Player {
     this.tickIndex = locate(this.score.clicks, this.pos, "t");
     this.skippedClicks = [];
     this.loopPass = 0;
-    this.playing = true;
-    this.cursorTime = this.anchor = c.currentTime + 0.026;
     this.cursorStart = this.pos;
     this.mix();
     if (!this.playing) return;
-    this.schedule();
     this.stopClock = createClock(this);
+    // Already running: start synchronously, keeping seek/rate notifications.
+    if (c.state === "running") {
+      this.phase = "playing";
+      this.cursorTime = this.anchor = c.currentTime + 0.026;
+      this.schedule();
+      this.state?.();
+    }
+  }
+  // Publish media playback and position only once the clock is actually
+  // running and the engine or channels are ready.
+  settled(c, bus) {
+    if (!this.playing || this.ctx !== c || this.bus !== bus) return;
+    if (c.state !== "running") return;
+    if (this.loadingEngine || (!this.engine && !this.channels)) return;
+    if (this.phase === "playing") return;
+    // The audio clock stopped with the transport. Keep both anchor and pos.
+    if (Number.isFinite(this.anchor)) {
+      this.phase = "playing";
+      this.schedule();
+      this.state?.();
+      return;
+    }
+    // Fresh start (Infinity anchor): anchor and start the transport now.
+    this.phase = "playing";
+    if (this.engine) {
+      this.anchor = c.currentTime + 0.035;
+      this.engine.play(this);
+    } else {
+      this.rebaseChannels(c.currentTime);
+    }
     this.state?.();
+  }
+  // Rebuild the compatibility transport from the current position after the
+  // clock froze or resumed: stop stale sources, re-anchor the cursor and
+  // requeue notes and clicks from here.
+  rebaseChannels(now) {
+    for (const source of this.running.keys()) source.stop(now + 0.02);
+    this.running.clear();
+    this.cursorTime = this.anchor = now + 0.02;
+    this.cursorStart = this.pos;
+    this.channels.forEach((ch, i) => {
+      const part = this.score.parts[i];
+      ch.skipped.length = 0;
+      ch.index = locate(part.notes, this.pos, "until");
+      resetControls(ch, part, this.pos);
+    });
+    this.tickIndex = locate(this.score.clicks, this.pos, "t");
+    this.skippedClicks = [];
+    this.loopPass = 0;
+    this.schedule();
   }
   pause(restarting = false) {
     if (!this.playing) return;
     this.pos = Math.min(this.time, this.stop);
     this.playing = false;
+    this.phase = "paused";
     this.stopClock?.();
     this.stopClock = null;
     const old = this.bus;
@@ -288,6 +418,7 @@ export class Player {
     this.pause();
     this.cancelPendingSuspend();
     this.disconnectFading();
+    this.recovering = null;
     this.ctx.onstatechange = null;
     this.engine?.dispose();
     this.engine = this.loadingEngine = null;
@@ -393,6 +524,9 @@ export class Player {
   }
   schedule() {
     if (!this.playing) return;
+    // While starting the transport is not established yet; never schedule
+    // channels or clicks against an Infinity anchor.
+    if (this.phase === "starting" || this.phase === "recovering") return;
     if (!this.loop && this.time >= this.stop) {
       this.pause();
       return;

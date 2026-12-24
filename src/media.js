@@ -12,35 +12,40 @@ const ios =
 
 // WebKit can stop advancing currentTime even with state === "running".
 // Check independently of the Worker, which can also stop without an error.
+// Every platform gets a monitor: iOS keeps the tighter 60 ms cadence,
+// desktop checks at 120 ms.
 function watchPlayback(player, lastTick) {
   const { ctx, bus } = player;
-  let time, stalled, monitor;
+  const interval = ios ? 60 : 120;
+  let time, stalled, monitor, advanced;
   const check = () => {
     if (lastTick && performance.now() - lastTick() > 65) player.schedule();
     if (!player.playing || player.bus !== bus) return;
     if (ctx.currentTime !== time) {
+      advanced = ctx.currentTime > player.anchor + 0.1;
+      player.clockStalled = false;
       time = ctx.currentTime;
       stalled = 0;
       return;
     }
-    // Count 60 ms foreground checks: retry after ~0.5 s, give up at ~2.5 s.
-    // A long OS sleep shouldn't count as a series of failed checks.
+    // Count foreground checks: force a suspend/resume cycle after ~0.5 s,
+    // give up on the context at ~2.5 s. A long OS sleep shouldn't count as
+    // a series of failed checks.
     stalled++;
-    if (stalled === 8) {
-      const recover = async () => {
-        if (ctx.state === "running") await ctx.suspend();
-        // A visibility change during suspend must not strand audible playback.
-        if (player.playing && player.bus === bus) await ctx.resume();
-      };
-      recover().catch(() => {});
-    } else if (stalled === 42) player.resetAudio();
+    player.clockStalled = advanced && stalled * interval >= 240;
+    // A cold audio device can report running before its first render quantum.
+    const retry = Math.ceil((advanced ? 500 : 1500) / interval);
+    const giveUp = retry + Math.ceil(2000 / interval);
+    if (stalled === retry) player.recover(true);
+    else if (stalled === giveUp) player.resetAudio();
   };
   const update = () => {
     clearInterval(monitor);
     if (document.hidden) return;
     stalled = 0;
+    advanced = false;
     time = ctx.currentTime;
-    monitor = setInterval(check, 60);
+    monitor = setInterval(check, interval);
   };
   document.addEventListener("visibilitychange", update);
   update();
@@ -55,9 +60,9 @@ export function createClock(player, autonomous = false) {
     last = performance.now();
     player.schedule();
   };
-  const stopMonitor = ios
-    ? watchPlayback(player, autonomous ? null : () => last)
-    : null;
+  // Every platform monitors the audio clock; WebKit can freeze currentTime
+  // while still reporting "running".
+  const stopMonitor = watchPlayback(player, autonomous ? null : () => last);
   let worker, interval;
   function stopWorker() {
     if (!worker) return;
@@ -135,9 +140,12 @@ export function setupMedia(player) {
   };
   const resume = () => {
     if (document.hidden || !player.playing) return;
-    if (player.ctx.state !== "running") player.ctx.resume().catch(() => {});
-    player.schedule();
-    if (player.playing) player.position(true);
+    // Every resume trigger shares the player's single recovery entry.
+    if (player.ctx && player.ctx.state !== "running") player.recover();
+    else {
+      player.schedule();
+      if (player.playing) player.position(true);
+    }
   };
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) return resume();
@@ -148,15 +156,18 @@ export function setupMedia(player) {
   window.addEventListener("pagehide", suspendIdle);
   document.addEventListener("freeze", suspendIdle);
   window.addEventListener("pageshow", resume);
+  document.addEventListener("resume", resume);
   player.activate = () => setAudioSession("playback");
-  player.position = () => {
+  player.position = (_, time = player.time) => {
     if (!session || !player.score) return;
+    // The clock is not established yet; position would be stale or Infinity.
+    if (player.phase === "starting" || player.phase === "recovering") return;
     const duration = player.score.duration;
     safe(() =>
       session.setPositionState({
         duration,
         playbackRate: player.rate,
-        position: Math.min(duration, player.time),
+        position: Math.min(duration, time),
       }),
     );
   };
@@ -164,7 +175,9 @@ export function setupMedia(player) {
     if (!player.playing) setAudioSession("auto");
     if (session)
       safe(
-        () => (session.playbackState = player.playing ? "playing" : "paused"),
+        () =>
+          (session.playbackState =
+            player.phase === "playing" ? "playing" : "paused"),
       );
     player.position(true);
     player.onStateChange?.();
