@@ -1,5 +1,133 @@
 const assert = require("node:assert/strict");
 const { writeMidi } = require("midi-file");
+
+// Offline regression: drive the real processor in a bare VM with fixed-constant
+// PCM (not musical data), 48k, 128-sample blocks advancing currentFrame/currentTime.
+function checkProcessor() {
+  const { readFileSync } = require("node:fs");
+  const { resolve } = require("node:path");
+  const { runInNewContext } = require("node:vm");
+  const SR = 48000;
+  let processor,
+    frame = 0,
+    time = 0;
+  const sandbox = {
+    get currentFrame() {
+      return frame;
+    },
+    get currentTime() {
+      return time;
+    },
+    sampleRate: SR,
+    AudioWorkletProcessor: class {
+      port = {};
+    },
+    registerProcessor: (_, Type) => (processor = new Type()),
+  };
+  runInNewContext(
+    readFileSync(resolve(__dirname, "ensemble-processor.js"), "utf8"),
+    sandbox,
+  );
+  // Fixed-constant PCM: one sustained region, flat values, no musical content.
+  const pcm = new Float32Array(4096).fill(0.5);
+  const note = [0, 60, 60, 60, 100, 0]; // start, end, maxEnd, pitch, vel, sample
+  processor.command({
+    type: "score",
+    tracks: [
+      { tone: "piano", pan: 0, controls: [5, 0], notes: note },
+      { tone: "strings", pan: 0, controls: [5, 0], notes: note },
+    ],
+    samples: [{ sr: SR, root: 60, norm: 1, a: 0, b: pcm.length, pcm }],
+    clicks: [],
+  });
+  processor.command({ type: "play", stop: 60, rate: 1, pos: 0, anchor: 0 });
+  const left = new Float32Array(128),
+    right = new Float32Array(128);
+  const outputs = [[left, right]];
+  const run = (n) => {
+    for (let i = 0; i < n; i++) {
+      left.fill(0);
+      right.fill(0);
+      frame += 128;
+      time = frame / SR;
+      processor.process([], outputs);
+    }
+  };
+  const energy = () => left.reduce((a, b) => a + Math.abs(b), 0);
+  // Run past the strings attack (42 ms) into sustain.
+  run(20);
+  const v = processor.voices.find((x) => x.active);
+  assert(v && !v.attacking && v.level > 0.01, "note still sustaining");
+  const held = processor.voices.filter((x) => x.active);
+  assert.equal(held.length, 2);
+  const boundary = left.at(-1);
+  processor.command({ type: "pause" });
+  run(1);
+  assert(Math.abs(left[0] - boundary) < Math.abs(boundary) * 0.01);
+  run(2);
+  assert(Math.abs(left.at(-1)) < Math.abs(boundary) * 0.005);
+  assert(processor.level < 1e-3, "pause fade reached near zero");
+  assert.equal(processor.playing, false);
+  run(2); // Fully paused: rendering stops, buffers stay silent.
+  assert.equal(energy(), 0, "paused output is silent");
+  const frozenPhase = v.phase,
+    frozenLevel = held.map((voice) => [voice.phase, voice.level]);
+  run(5); // paused: voices frozen in place.
+  assert.equal(v.phase, frozenPhase, "phase frozen while paused");
+  assert.deepEqual(
+    held.map((voice) => [voice.phase, voice.level]),
+    frozenLevel,
+  );
+  // Resume: no re-attack, phase continuous, audible again after the 6 ms fade.
+  processor.command({
+    type: "resume",
+    stop: 60,
+    rate: 1,
+    pos: processor.pos,
+    anchor: frame / SR,
+  });
+  assert(
+    held.every((voice) => !voice.attacking),
+    "resume must not re-attack",
+  );
+  run(1);
+  assert.equal(left[0], 0);
+  run(2);
+  assert(left.at(-1) > 0, "fade ends inside a block without a gap");
+  run(1);
+  assert.equal(v.phase, frozenPhase + v.step * 4 * 128, "phase continuous");
+  assert(energy() > 0.01, "audible 6 ms after resume");
+  // Fade-out one block, then immediate resume: bus level never hits zero.
+  processor.command({ type: "pause" });
+  run(1);
+  assert(processor.fadingOut && processor.level > 0, "mid-fade, not silent");
+  const levelAtResume = processor.level;
+  processor.command({
+    type: "resume",
+    stop: 60,
+    rate: 1,
+    pos: processor.pos,
+    anchor: frame / SR,
+  });
+  run(1);
+  assert(processor.level > levelAtResume, "resume after partial fade");
+  assert(energy() > 0.001, "no silence after immediate resume");
+  // Seek onto control [5, 0]: expression zero, output all zero afterwards.
+  processor.command({
+    type: "seek",
+    stop: 60,
+    rate: 1,
+    pos: 5,
+    anchor: frame / SR,
+  });
+  run(3);
+  assert.equal(energy(), 0, "seek at control [0,0] yields all-zero output");
+  console.log(
+    "Offline processor: attack/pause freeze/resume continuity/seek-zero passed",
+  );
+}
+
+if (require.main === module) checkProcessor();
 // This tap runs beside the real processor, measuring output samples even
 // while the page's event loop cannot receive messages or run timers.
 const tap = `

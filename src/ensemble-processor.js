@@ -17,6 +17,10 @@ class Ensemble extends AudioWorkletProcessor {
     this.voices = Array.from({ length: 128 }, () => ({ active: false }));
     this.playing = false;
     this.live = true;
+    this.pauseReq = false;
+    this.fadingOut = false;
+    this.level = 1;
+    this.fadeFrom = this.fadeTotal = this.fadeLeft = 0;
     this.clickDecay = Math.exp(-7.7 / (0.065 * sampleRate));
     this.click = 0;
     this.port.onmessage = ({ data }) => this.command(data);
@@ -52,7 +56,13 @@ class Ensemble extends AudioWorkletProcessor {
           this.tracks[i].target = data.gains[i];
         break;
       case "play":
+      case "start":
+      case "seek":
         this.playing = true;
+        this.pauseReq = false;
+        this.fadingOut = false;
+        this.level = 1;
+        this.fadeFrom = this.fadeTotal = this.fadeLeft = 0;
         this.run = data.run;
         this.stop = data.stop;
         this.loop = data.loop;
@@ -60,7 +70,16 @@ class Ensemble extends AudioWorkletProcessor {
         this.anchor = data.anchor;
         this.pos = data.pos;
         this.rewind(data.pos);
-        for (const track of this.tracks) track.gain = track.target;
+        break;
+      case "stop":
+        this.playing = false;
+        this.pauseReq = false;
+        this.fadingOut = false;
+        this.level = 1;
+        this.fadeFrom = this.fadeTotal = this.fadeLeft = 0;
+        if (data.pos !== undefined) this.pos = data.pos;
+        for (let i = 0; i < this.voices.length; i++)
+          this.voices[i].active = false;
         break;
       case "rate":
         // Keep the current voices, including their sample phase and envelope.
@@ -69,7 +88,23 @@ class Ensemble extends AudioWorkletProcessor {
         this.rate = data.rate;
         break;
       case "pause":
-        this.playing = false;
+        this.pauseReq = true;
+        this.fadingOut = false;
+        break;
+      case "resume":
+        this.playing = true;
+        this.pauseReq = false;
+        this.run = data.run;
+        this.stop = data.stop;
+        this.loop = data.loop;
+        this.rate = data.rate;
+        this.anchor = data.anchor;
+        this.pos = data.pos;
+        // Fade the bus level back up linearly to 1 over 6 ms; no rewind.
+        this.fadingOut = true;
+        this.fadeFrom = this.level;
+        this.fadeTo = 1;
+        this.fadeTotal = this.fadeLeft = Math.round(0.006 * sampleRate);
         break;
       case "dispose":
         this.live = false;
@@ -85,7 +120,17 @@ class Ensemble extends AudioWorkletProcessor {
       const track = this.tracks[i];
       track.next = lowerBound(track.notes, 6, 2, t);
       track.control = lowerBound(track.controls, 2, 0, t);
+      // Replay controls before t, then include one landing exactly at t,
+      // matching the render loop's "<= pos" application.
       track.expression = track.control ? track.controls[track.control - 1] : 1;
+      while (
+        track.control < track.controls.length &&
+        track.controls[track.control] <= t
+      ) {
+        track.expression = track.controls[track.control + 1];
+        track.control += 2;
+      }
+      track.gain = track.target * track.expression;
     }
   }
   note(track, n, t, offset) {
@@ -215,7 +260,7 @@ class Ensemble extends AudioWorkletProcessor {
         v.offset = 0;
         continue;
       }
-      const l = track.gain * track.left,
+      let l = track.gain * track.left,
         r = track.gain * track.right;
       for (let j = from + v.offset; j < to; j++) {
         if (j >= releaseAt) {
@@ -303,11 +348,45 @@ class Ensemble extends AudioWorkletProcessor {
         this.rewind(this.loop.a);
         this.port.postMessage({ type: "loop", run: this.run });
       }
-      const to = Math.min(
+      let to = Math.min(
         left.length,
         from + Math.max(1, Math.ceil((this.stop - pos) / step)),
       );
+      if (this.pauseReq && !this.fadingOut) {
+        // Pause: linearly ramp the whole bus level to 0 over 8 ms, then stop
+        // rendering and freeze the voices in place.
+        this.fadingOut = true;
+        this.fadeFrom = this.level;
+        this.fadeTo = 0;
+        this.fadeTotal = this.fadeLeft = Math.round(0.008 * sampleRate);
+      }
+      if (this.fadingOut) {
+        // Limit the slice to the remaining fade tail.
+        to = Math.min(to, from + this.fadeLeft);
+        if (to <= from) to = from + 1;
+      }
       this.render(left, right, from, to, pos, step);
+      if (this.fadingOut) {
+        // Apply the bus level linearly per sample, including the metronome.
+        for (let j = from; j < to; j++) {
+          const done = this.fadeTotal - this.fadeLeft + (j - from);
+          this.level =
+            this.fadeFrom +
+            ((this.fadeTo - this.fadeFrom) * done) / this.fadeTotal;
+          left[j] *= this.level;
+          right[j] *= this.level;
+        }
+        this.fadeLeft -= to - from;
+        if (this.fadeLeft <= 0) {
+          this.fadingOut = false;
+          this.level = this.fadeTo;
+          if (this.fadeTo === 0) {
+            this.playing = false;
+            pos += (to - from) * step;
+            break;
+          }
+        }
+      }
       pos += (to - from) * step;
       from = to;
     }

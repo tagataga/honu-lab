@@ -88,8 +88,12 @@ export async function createEnsemble(ctx, panFor, fail, notify) {
       current = score;
       tones = key;
     },
-    play({ anchor, pos, rate, loop, stop }) {
-      send({ type: "play", run: ++run, anchor, pos, rate, loop, stop });
+    play({ anchor, pos, rate, loop, stop }, type = "start") {
+      send({ type, run: ++run, anchor, pos, rate, loop, stop });
+    },
+    stop() {
+      run++;
+      send({ type: "stop" });
     },
     rate({ anchor, pos, rate }) {
       send({ type: "rate", anchor, pos, rate });

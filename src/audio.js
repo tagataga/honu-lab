@@ -126,6 +126,7 @@ export class Player {
   load(score) {
     const replacing = !!this.score;
     this.pause();
+    this.resumable = false;
     this.score = score;
     this.pos = 0;
     this.loop = null;
@@ -173,7 +174,10 @@ export class Player {
           } else if (type === "loop" && this.loop) {
             // The render thread can wrap one quantum ahead of currentTime.
             const t = this.time;
-            this.position?.(true, this.loop.b - t < 0.03 * this.rate ? this.loop.a : t);
+            this.position?.(
+              true,
+              this.loop.b - t < 0.03 * this.rate ? this.loop.a : t,
+            );
           }
         },
       )
@@ -192,26 +196,40 @@ export class Player {
     comp.knee.value = 12;
     this.out = c.createGain();
     this.out.connect(comp).connect(c.destination);
-    this.room = c.createConvolver();
-    let ir = c.createBuffer(2, Math.floor(c.sampleRate * 2.35), c.sampleRate);
-    for (let k = 0; k < 2; k++) {
-      let x = ir.getChannelData(k);
-      let tail = 0;
-      for (let j = Math.round(c.sampleRate * 0.025); j < x.length; j++) {
-        tail = tail * 0.72 + (Math.random() * 2 - 1) * 0.28;
-        x[j] = tail * Math.exp((-6.8 * j) / x.length);
-      }
-      for (const ms of [16, 28, 39, 62])
-        x[Math.round((c.sampleRate * (ms + k * 2)) / 1000)] =
-          5 * Math.exp(-ms / 70);
-    }
-    this.room.buffer = ir;
-    let wet = c.createGain();
-    wet.gain.value = 0.135;
-    this.room.connect(wet).connect(this.out);
     this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
     let arr = this.noise.getChannelData(0);
     for (let i = 0; i < arr.length; i++) arr[i] = Math.random() * 2 - 1;
+  }
+  // Rebuild the reverb bus; the IR itself is generated once per context.
+  initRoom() {
+    const c = this.ctx;
+    if (this.room) {
+      if (this.roomSource && this.roomSource === this.engine?.node)
+        this.roomSource.disconnect(this.room);
+      this.roomSource = null;
+      this.room.disconnect();
+      this.wet.disconnect();
+    }
+    if (!this.ir || this.ir.sampleRate !== c.sampleRate) {
+      let ir = c.createBuffer(2, Math.floor(c.sampleRate * 2.35), c.sampleRate);
+      for (let k = 0; k < 2; k++) {
+        let x = ir.getChannelData(k);
+        let tail = 0;
+        for (let j = Math.round(c.sampleRate * 0.025); j < x.length; j++) {
+          tail = tail * 0.72 + (Math.random() * 2 - 1) * 0.28;
+          x[j] = tail * Math.exp((-6.8 * j) / x.length);
+        }
+        for (const ms of [16, 28, 39, 62])
+          x[Math.round((c.sampleRate * (ms + k * 2)) / 1000)] =
+            5 * Math.exp(-ms / 70);
+      }
+      this.ir = ir;
+    }
+    this.room = c.createConvolver();
+    this.room.buffer = this.ir;
+    this.wet = c.createGain();
+    this.wet.gain.value = 0.135;
+    this.room.connect(this.wet).connect(this.out);
   }
   fallback(ctx) {
     if (ctx !== this.ctx) return;
@@ -273,6 +291,7 @@ export class Player {
     }
     this.activate?.();
     this.init();
+    this.initRoom();
     if (this.pos >= this.stop - 0.001 || this.pos < (this.loop?.a ?? 0))
       this.pos = this.loop?.a ?? 0;
     const c = this.ctx;
@@ -295,7 +314,9 @@ export class Player {
         if (!this.playing || this.bus !== bus || !this.engine) return;
         try {
           this.engine.prepare(this.score);
-          this.engine.node.connect(bus);
+          this.engine.node.connect(this.out);
+          this.engine.node.connect(this.room);
+          this.roomSource = this.engine.node;
           this.mix();
           if (!this.playing) return;
           this.settled(c, bus);
@@ -357,8 +378,14 @@ export class Player {
     // Fresh start (Infinity anchor): anchor and start the transport now.
     this.phase = "playing";
     if (this.engine) {
-      this.anchor = c.currentTime + 0.035;
-      this.engine.play(this);
+      if (this.resumable) {
+        // Continuation: no rewind, anchor at the current clock.
+        this.anchor = c.currentTime;
+        this.engine.play(this, "resume");
+      } else {
+        this.anchor = c.currentTime + 0.035;
+        this.engine.play(this, "start");
+      }
     } else {
       this.rebaseChannels(c.currentTime);
     }
@@ -386,6 +413,9 @@ export class Player {
   pause(restarting = false) {
     if (!this.playing) return;
     this.pos = Math.min(this.time, this.stop);
+    // Only a mid-playback pause can be resumed; load/seek/restart/end clear it.
+    this.resumable =
+      this.phase === "playing" && !restarting && this.pos < this.stop - 0.001;
     this.playing = false;
     this.phase = "paused";
     this.stopClock?.();
@@ -393,9 +423,10 @@ export class Player {
     const old = this.bus;
     this.bus = null;
     if (this.engine) {
+      // Keep the node connected; the processor fades out over 8 ms.
       this.engine.pause();
-      this.engine.node.disconnect();
     }
+    this.wet?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.004);
     old.gain.setTargetAtTime(0, this.ctx.currentTime, 0.004);
     for (const source of this.running.keys())
       source.stop(this.ctx.currentTime + 0.032);
@@ -416,6 +447,7 @@ export class Player {
     // A pending resume may never settle. Keep the position and let the
     // next user gesture create a new context.
     this.pause();
+    this.resumable = false;
     this.cancelPendingSuspend();
     this.disconnectFading();
     this.recovering = null;
@@ -429,6 +461,7 @@ export class Player {
   seek(t) {
     const resume = this.playing;
     this.pause(true);
+    this.resumable = false;
     this.pos = Math.max(0, Math.min(t, this.score.duration));
     if (this.loop && (this.pos < this.loop.a || this.pos >= this.loop.b)) {
       this.loop = null;
@@ -443,6 +476,7 @@ export class Player {
   restart(fn) {
     const resume = this.playing;
     this.pause(true);
+    this.resumable = false;
     fn();
     if (resume) this.play();
   }
@@ -584,7 +618,9 @@ export class Player {
       const part = this.score.parts[i],
         { notes, controls = [] } = part;
       if (ch.resetTime !== undefined) {
-        ch.expression.gain.setValueAtTime(1, at(ch.resetTime));
+        const e = controls[ch.control];
+        const level = e?.t <= ch.resetTime ? e.volume * e.expression : 1;
+        ch.expression.gain.setValueAtTime(level, at(ch.resetTime));
         ch.resetTime = undefined;
       }
       while (ch.control < controls.length && controls[ch.control].t < ahead) {
