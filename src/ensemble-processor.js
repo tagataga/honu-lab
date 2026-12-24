@@ -23,6 +23,7 @@ class Ensemble extends AudioWorkletProcessor {
     this.fadeFrom = this.fadeTotal = this.fadeLeft = 0;
     this.clickDecay = Math.exp(-7.7 / (0.065 * sampleRate));
     this.click = 0;
+    this.pendingAnchor = false;
     this.port.onmessage = ({ data }) => this.command(data);
   }
   command(data) {
@@ -50,6 +51,13 @@ class Ensemble extends AudioWorkletProcessor {
           track.gain = track.target = 1;
         }
         break;
+      case "samples":
+        // Timbre hot swap: replace the sample table and the note events only.
+        // Clicks, controls, gains and sounding voices keep their state.
+        this.samples = data.samples;
+        for (let i = 0; i < this.tracks.length; i++)
+          this.tracks[i].notes = data.tracks[i].notes;
+        break;
       case "mix":
         this.met = data.met;
         for (let i = 0; i < this.tracks.length; i++)
@@ -70,6 +78,8 @@ class Ensemble extends AudioWorkletProcessor {
         this.anchor = data.anchor;
         this.pos = data.pos;
         this.rewind(data.pos);
+        // Only a fresh start waits for first-block calibration; a seek does not.
+        this.pendingAnchor = data.type !== "seek";
         break;
       case "stop":
         this.playing = false;
@@ -86,6 +96,7 @@ class Ensemble extends AudioWorkletProcessor {
         this.pos = data.pos;
         this.anchor = data.anchor;
         this.rate = data.rate;
+        this.pendingAnchor = false;
         break;
       case "pause":
         this.pauseReq = true;
@@ -100,6 +111,7 @@ class Ensemble extends AudioWorkletProcessor {
         this.rate = data.rate;
         this.anchor = data.anchor;
         this.pos = data.pos;
+        this.pendingAnchor = false;
         // Fade the bus level back up linearly to 1 over 6 ms; no rewind.
         this.fadingOut = true;
         this.fadeFrom = this.level;
@@ -327,6 +339,19 @@ class Ensemble extends AudioWorkletProcessor {
   }
   process(inputs, outputs) {
     if (!this.playing) return this.live;
+    if (this.pendingAnchor) {
+      // First block after start: if the clock already ran past the anchor by
+      // more than 5 ms, re-anchor to now and tell the main thread.
+      this.pendingAnchor = false;
+      if (currentTime - this.anchor > 0.005) {
+        this.anchor = currentTime;
+        this.port.postMessage({
+          type: "anchored",
+          anchor: currentTime,
+          run: this.run,
+        });
+      }
+    }
     const left = outputs[0][0],
       right = outputs[0][1];
     const step = this.rate / sampleRate;

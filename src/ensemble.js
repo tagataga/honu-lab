@@ -72,14 +72,11 @@ export async function createEnsemble(ctx, panFor, fail, notify) {
   // A previous run's end can be in flight while the user seeks or restarts.
   let run = 0;
   node.port.onmessage = ({ data }) => {
-    if (data.run === run) notify(data.type);
+    if (data.run === run) notify(data.type, data.anchor);
   };
   const send = (msg) => node.port.postMessage(msg);
   return {
     node,
-    invalidate() {
-      current = null;
-    },
     prepare(score) {
       const key = score.parts.map((p) => p.tone).join(",");
       if (current === score && key === tones) return;
@@ -87,6 +84,14 @@ export async function createEnsemble(ctx, panFor, fail, notify) {
       node.port.postMessage(data, buffers);
       current = score;
       tones = key;
+    },
+    // Swap in freshly loaded samples without disturbing playback: only the
+    // sample table and per-track note events change.
+    refresh(score) {
+      const key = score.parts.map((p) => p.tone).join(",");
+      if (current !== score || key !== tones) return;
+      const { data, buffers } = compile(score, panFor);
+      node.port.postMessage({ ...data, type: "samples" }, buffers);
     },
     play({ anchor, pos, rate, loop, stop }, type = "start") {
       send({ type, run: ++run, anchor, pos, rate, loop, stop });

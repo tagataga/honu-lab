@@ -8,6 +8,7 @@ function checkProcessor() {
   const { resolve } = require("node:path");
   const { runInNewContext } = require("node:vm");
   const SR = 48000;
+  const messages = [];
   let processor,
     frame = 0,
     time = 0;
@@ -20,7 +21,7 @@ function checkProcessor() {
     },
     sampleRate: SR,
     AudioWorkletProcessor: class {
-      port = {};
+      port = { postMessage: (event) => messages.push(event) };
     },
     registerProcessor: (_, Type) => (processor = new Type()),
   };
@@ -40,7 +41,15 @@ function checkProcessor() {
     samples: [{ sr: SR, root: 60, norm: 1, a: 0, b: pcm.length, pcm }],
     clicks: [],
   });
-  processor.command({ type: "play", stop: 60, rate: 1, pos: 0, anchor: 0 });
+  processor.command({
+    type: "start",
+    run: 7,
+    stop: 60,
+    rate: 1,
+    pos: 0,
+    anchor: 0,
+  });
+  frame = SR / 4; // Delayed first render must not skip the opening attack.
   const left = new Float32Array(128),
     right = new Float32Array(128);
   const outputs = [[left, right]];
@@ -56,10 +65,23 @@ function checkProcessor() {
   const energy = () => left.reduce((a, b) => a + Math.abs(b), 0);
   // Run past the strings attack (42 ms) into sustain.
   run(20);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].type, "anchored");
+  assert.equal(messages[0].run, 7);
+  assert(Math.abs(processor.pos - 2560 / SR) < 1e-6);
   const v = processor.voices.find((x) => x.active);
   assert(v && !v.attacking && v.level > 0.01, "note still sustaining");
   const held = processor.voices.filter((x) => x.active);
   assert.equal(held.length, 2);
+  const original = v.sample;
+  const replacement = { ...original, norm: 0.7 };
+  processor.command({
+    type: "samples",
+    tracks: processor.tracks.map(({ notes }) => ({ notes: notes.slice() })),
+    samples: [replacement],
+  });
+  assert.equal(v.sample, original);
+  assert.equal(processor.samples[0], replacement);
   const boundary = left.at(-1);
   processor.command({ type: "pause" });
   run(1);

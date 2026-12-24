@@ -153,6 +153,7 @@ function instrument(worklet, desktop = false) {
     };
   window.sources = [];
   window.beats = [];
+  window.offsets = [];
   for (const [Type, times] of [
     [AudioBufferSourceNode, sources],
     [OscillatorNode, beats],
@@ -160,6 +161,8 @@ function instrument(worklet, desktop = false) {
     const play = Type.prototype.start;
     Type.prototype.start = function (at, ...args) {
       times.push(at);
+      if (Type === AudioBufferSourceNode && window.ctx)
+        window.offsets.push(args[0] ?? 0);
       return play.call(this, at, ...args);
     };
   }
@@ -351,6 +354,99 @@ async function verifyDesktop(browser) {
   await p.close();
   console.log(
     "Desktop: suspend coalescing, delayed resume, 100-command replay and stale-context timeout passed",
+  );
+}
+
+// Loading and gap regression: serve the site from disk with every sample
+// binary held behind one manual gate. Play must start exactly once while the
+// samples are still pending. Releasing the gate either fulfils them (the
+// worklet is refreshed with "samples") or aborts them (loading reports the
+// unavailable-tone fallback). No restart in either case.
+async function verifyLoading(browser, success) {
+  const p = await browser.newPage({
+    locale: "en-US",
+    hasTouch: true,
+    serviceWorkers: "block",
+  });
+  p.setDefaultTimeout(8000);
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.addInitScript({ content: "(" + instrument.toString() + ")(true)" });
+  // Record engine downlink message types.
+  await p.addInitScript(() => {
+    const Native = window.AudioWorkletNode;
+    window.AudioWorkletNode = class extends Native {
+      constructor(...args) {
+        super(...args);
+        window.downlinks = [];
+        const port = this.port;
+        const post = port.postMessage.bind(port);
+        port.postMessage = (data, ...rest) => {
+          window.downlinks.push(data && data.type);
+          return post(data, ...rest);
+        };
+      }
+    };
+  });
+  const url = "http://localhost/";
+  await p.route(url, (route) =>
+    route.fulfill({
+      path: resolve(__dirname, "../outputs/site/index.html"),
+      contentType: "text/html; charset=utf-8",
+    }),
+  );
+  // Hold every sample binary behind one manual gate.
+  let release;
+  const gate = new Promise((done) => (release = done));
+  await p.route(url + "samples/*", async (route) => {
+    await gate;
+    if (!success) return route.abort();
+    const name = route.request().url().split("/").pop();
+    return route.fulfill({
+      path: resolve(__dirname, "../outputs/site/samples/" + name),
+      contentType: "application/octet-stream",
+    });
+  });
+  await p.goto(url);
+  const wait = (fn, arg) => p.waitForFunction(fn, arg, { polling: 25 });
+
+  // Samples are still pending: the loading indicator is visible.
+  await wait(() => !document.getElementById("loading").hidden);
+  // Play once while loading is incomplete; base tones must start producing.
+  await p.click("#play");
+  await wait(
+    () => ctx.currentTime > 0.2 && ctx.state === "running" && signal(),
+  );
+  // Release the held binaries.
+  release();
+
+  if (success) {
+    // The worklet is refreshed with the decoded samples.
+    await wait(() => downlinks.includes("samples"));
+  } else {
+    // Loading reports the unavailable-tone fallback and stays visible.
+    await wait(() => {
+      const el = document.getElementById("loading");
+      return !el.hidden && !el.textContent.includes("/");
+    });
+  }
+
+  // Exactly one start, no restart.
+  const result = await p.evaluate(() => ({
+    starts: downlinks.filter((t) => t === "start").length,
+    resumes: downlinks.filter((t) => t === "resume").length,
+    refreshes: downlinks.filter((t) => t === "samples").length,
+  }));
+  assert.equal(result.starts, 1);
+  assert.equal(result.resumes, 0);
+  assert.equal(result.refreshes, Number(success));
+  assert(!(await p.evaluate(() => !!window.crashed)));
+  assert.deepEqual(errors, []);
+  await p.close();
+  console.log(
+    "Loading",
+    success ? "fulfilled samples" : "aborted samples",
+    "single start, no restart passed",
   );
 }
 
@@ -745,6 +841,50 @@ async function verify(browser, worklet) {
       [[50, 60], [450], [50, 60], []],
     );
     await idle();
+
+    // Block the fallback timer while the audio clock keeps advancing.
+    await p.evaluate(() => {
+      hide(false);
+      $("#reset").click();
+      actions.seekto({ seekTime: 0 });
+      $("#met").click();
+      sources.length = beats.length = offsets.length = 0;
+      actions.play();
+    });
+    await wait(() => ctx.state === "running" && signal());
+    const before = await p.evaluate(() => ctx.currentTime);
+    await p.evaluate(() => {
+      const end = Date.now() + 1400;
+      while (Date.now() < end);
+    });
+    // ctx.currentTime kept advancing during the block.
+    await wait((time) => ctx.currentTime > time + 1, before);
+    await p.waitForTimeout(250);
+    const blocked = await p.evaluate(() => {
+      const off = offsets.slice();
+      const past = beats.filter((x, i) => i && x - beats[i - 1] < 0.03);
+      return {
+        positive: off.filter((x) => x > 0).length,
+        pastCount: past.length,
+        total: off.length,
+      };
+    });
+    assert(blocked.total > 0, "no BufferSource started during the block test");
+    assert(
+      blocked.positive >= 1,
+      "missing mid-sample offset after scheduling gap",
+    );
+    // Expired beats are dropped on rebase, not re-fired as one burst: the past
+    // starts must not all collapse onto a single instant.
+    assert(
+      blocked.pastCount === 0,
+      "expired beats were dumped in one concentrated burst",
+    );
+    await p.evaluate(() => {
+      $("#met").click();
+      actions.pause();
+    });
+    await idle();
   } else {
     const gen = await browser.newPage();
     await gen.setContent('<div style="break-after:page">1</div><div>2</div>');
@@ -797,6 +937,8 @@ async function verify(browser, worklet) {
   });
   try {
     await verifyDesktop(browser);
+    await verifyLoading(browser, true);
+    await verifyLoading(browser, false);
     await verify(browser, true);
     await verify(browser, false);
   } finally {

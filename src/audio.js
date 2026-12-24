@@ -166,8 +166,13 @@ export class Player {
         c,
         panFor,
         () => this.fallback(c),
-        (type) => {
+        (type, anchor) => {
           if (!this.playing || this.ctx !== c) return;
+          if (type === "anchored") {
+            this.anchor = anchor;
+            this.position?.(true);
+            return;
+          }
           if (type === "ended") {
             this.pos = this.stop;
             this.pause();
@@ -243,24 +248,10 @@ export class Player {
     const score = this.score;
     const ready = await prepareSounds(score.parts);
     if (!ready || score !== this.score || !this.engine) return;
-    this.engine.invalidate();
-    if (this.playing) {
-      try {
-        this.engine.prepare(score);
-        this.pos = this.time;
-        this.anchor = this.ctx.currentTime;
-        this.mix();
-        if (this.playing) {
-          this.engine.play(this);
-          // Engine ready while starting: publish once the clock is running.
-          if (this.phase === "starting" && this.ctx.state === "running") {
-            this.phase = "playing";
-            this.state?.();
-          }
-        }
-      } catch {
-        this.fallback(this.ctx);
-      }
+    try {
+      this.engine.refresh(score);
+    } catch {
+      this.fallback(this.ctx);
     }
   }
   get time() {
@@ -299,6 +290,8 @@ export class Player {
     const bus = (this.bus = c.createGain());
     this.playing = true;
     this.phase = "starting";
+    this.scheduledUntil = null;
+    this.soundingEnd = undefined;
     this.clockStalled = false;
     this.channels = null;
     this.anchor = Infinity;
@@ -399,6 +392,8 @@ export class Player {
     this.running.clear();
     this.cursorTime = this.anchor = now + 0.02;
     this.cursorStart = this.pos;
+    this.scheduledUntil = now + 0.02;
+    this.soundingEnd = undefined;
     this.channels.forEach((ch, i) => {
       const part = this.score.parts[i];
       ch.skipped.length = 0;
@@ -512,6 +507,7 @@ export class Player {
     this.rate = rate;
     this.pos = this.cursorStart = pos;
     this.anchor = this.cursorTime = now;
+    this.scheduledUntil = null;
     this.loopPass = 0;
     const next = (events) => {
       const i = locate(events, pos, "t");
@@ -544,9 +540,9 @@ export class Player {
       const p = this.score.parts[i];
       ch.gain.gain.setTargetAtTime(p.on ? p.vol : 0, now, 0.007);
       if (!p.on || !p.vol) return;
-      for (const { note, at, end } of ch.skipped)
+      for (const { note, at, end, elapsed } of ch.skipped)
         if (end > now)
-          this.sound(ch.expression, p, note, Math.max(now, at), end);
+          this.sound(ch.expression, p, note, Math.max(now, at), end, elapsed);
       ch.skipped.length = 0;
     });
     this.tickBus.gain.setTargetAtTime(+this.met, now, 0.006);
@@ -567,6 +563,25 @@ export class Player {
     }
     if (this.engine || this.loadingEngine) return;
     const now = this.ctx.currentTime;
+    // Gap relocation: the compatibility clock stalled (frozen tab, suspended
+    // context). Re-anchor the cursor at the audible position; notes already
+    // sounding across the gap keep playing and are never re-triggered.
+    if (this.scheduledUntil != null && now > this.scheduledUntil + 0.03) {
+      const soundingEnd = this.scheduledUntil;
+      this.cursorTime = now;
+      this.cursorStart = this.timeAt(now);
+      this.channels.forEach((ch, i) => {
+        const part = this.score.parts[i];
+        ch.index = locate(part.notes, this.cursorStart, "until");
+        resetControls(ch, part, this.cursorStart);
+        ch.skipped.length = 0;
+      });
+      this.tickIndex = locate(this.score.clicks, this.cursorStart, "t");
+      this.skippedClicks = [];
+      // Endpoint already scheduled before the gap: notes still sounding
+      // across it must not be re-triggered.
+      this.soundingEnd = soundingEnd;
+    }
     if (this.loop) {
       // The lookahead cursor can be several passes ahead of the audible one.
       const elapsed = Math.max(0, now - this.anchor) * this.rate;
@@ -596,6 +611,7 @@ export class Player {
           this.cursorStart + (horizon - this.cursorTime) * this.rate,
         ),
       );
+      this.soundingEnd = undefined;
       if (!this.loop || end >= horizon) break;
       const length = (this.loop.b - this.loop.a) / this.rate;
       this.cursorStart = this.loop.a;
@@ -609,6 +625,8 @@ export class Player {
       });
       this.tickIndex = locate(this.score.clicks, this.cursorStart, "t");
     }
+    // Record the new horizon: scheduling has now covered up to here.
+    this.scheduledUntil = Math.max(this.scheduledUntil ?? 0, horizon);
   }
   queue(ahead) {
     const at = (t) =>
@@ -637,6 +655,23 @@ export class Player {
         if (n.end <= this.cursorStart + 0.001 || end <= this.ctx.currentTime)
           continue;
         const start = Math.max(this.ctx.currentTime, at(n.t));
+        // Across a gap relocation: soundingEnd holds the old scheduling
+        // horizon. A note already sounding across the gap resumes mid-note
+        // with an elapsed amount converted to a sample offset. Late drums
+        // and near-expired sounds are dropped.
+        if (this.soundingEnd !== undefined && n.t < this.cursorStart) {
+          const elapsed = this.cursorStart - n.t;
+          if (
+            this.cursorTime - elapsed / this.rate < this.soundingEnd ||
+            part.tone === "drum" ||
+            end - start < 0.05
+          )
+            continue;
+          if (part.on && part.vol)
+            this.sound(ch.expression, part, n, start, end, elapsed);
+          else ch.skipped.push({ note: n, at: start, end, elapsed });
+          continue;
+        }
         if (part.on && part.vol) this.sound(ch.expression, part, n, start, end);
         else ch.skipped.push({ note: n, at: start, end });
       }
@@ -675,7 +710,7 @@ export class Player {
     s.start(at);
     s.stop(at + duration + 0.01);
   }
-  sound(dest, part, n, at, end) {
+  sound(dest, part, n, at, end, elapsed = 0) {
     if (end <= at) return;
     const tone = part.tone,
       sample = getSample(part, n);
@@ -737,23 +772,39 @@ export class Player {
       ].includes(tone);
     if (drum) end = Math.max(end, at + Math.min(1.5, s.buffer.duration));
     const duration = end - at;
-    const attack = Math.min(
-      duration * 0.15,
-      drum ? 0.001 : plucked ? 0.004 : tone === "strings" ? 0.042 : 0.019,
-    );
+    // Resumed mid-note after a gap: short fade-in, decay compensated for the
+    // elapsed part, and the sample restarts from the elapsed offset.
+    const resumed = elapsed > 0 && !drum;
+    const attack = resumed
+      ? Math.min(0.012, duration * 0.15)
+      : Math.min(
+          duration * 0.15,
+          drum ? 0.001 : plucked ? 0.004 : tone === "strings" ? 0.042 : 0.019,
+        );
     const release = drum
       ? 0.035
       : plucked
         ? 0.25
         : Math.min(0.18, 0.05 + duration * 0.22);
+    const decayRate = tone === "piano" ? 0.45 : 1.6;
     const level =
-      (sample ? (plucked ? 0.81 : 0.64) : 0.095) * Math.max(0.01, n.v ** 1.25);
+      (sample ? (plucked ? 0.81 : 0.64) : 0.095) *
+      Math.max(0.01, n.v ** 1.25) *
+      (plucked ? Math.exp((-elapsed * decayRate) / this.rate) : 1);
+    let offset = 0;
+    if (resumed && sample) {
+      // Score seconds elapsed -> audio seconds -> buffer seconds at the
+      // sample playback rate. Wrap into the loop region only past loopEnd.
+      const rate = s.playbackRate.value;
+      const span = Math.max(0.001, (sample.b - sample.a) / sample.sr);
+      offset = (elapsed / this.rate) * rate;
+      if (offset >= s.loopEnd)
+        offset = s.loopStart + ((offset - s.loopStart) % span);
+    }
     g.gain.setValueAtTime(0, at);
     g.gain.linearRampToValueAtTime(level, at + attack);
     const finish = () => {
-      const decay = plucked
-        ? Math.exp(-(end - at) * (tone === "piano" ? 0.45 : 1.6))
-        : 0.92;
+      const decay = plucked ? Math.exp(-(end - at) * decayRate) : 0.92;
       g.gain.exponentialRampToValueAtTime(
         Math.max(0.00001, level * decay),
         end,
@@ -768,7 +819,8 @@ export class Player {
       finish();
     });
     s.connect(filter).connect(g).connect(dest);
-    s.start(at);
+    if (sample) s.start(at, offset);
+    else s.start(at);
     finish();
   }
 }

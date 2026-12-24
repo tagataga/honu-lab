@@ -31,13 +31,14 @@ async function fetchPack(id) {
     );
     s.norm = 1 / 32768;
   }
-  loaded.set(id, samples);
+  if (!samples.length) throw Error("Empty sample pack");
   if (!hit && !controlled)
     await cache?.put(url, new Response(buffer)).catch(() => {});
+  return samples;
 }
 let generation = 0;
 export async function prepareSounds(parts) {
-  if (local) return;
+  if (local) return false;
   const version = ++generation;
   const wanted = new Set(parts.map(program));
   for (const key of loaded.keys()) if (!wanted.has(key)) loaded.delete(key);
@@ -45,6 +46,7 @@ export async function prepareSounds(parts) {
   const total = queue.length,
     el = document.getElementById("loading");
   let done = 0,
+    added = 0,
     failed = false;
   function report() {
     if (version !== generation) return;
@@ -65,7 +67,11 @@ export async function prepareSounds(parts) {
             fetchPack(id).finally(() => pending.delete(id)),
           );
         try {
-          await pending.get(id);
+          const samples = await pending.get(id);
+          if (version === generation && !loaded.has(id)) {
+            loaded.set(id, samples);
+            added++;
+          }
         } catch {
           failed = true;
         }
@@ -76,7 +82,7 @@ export async function prepareSounds(parts) {
       }
     }),
   );
-  return version === generation && done > 0;
+  return version === generation && added > 0;
 }
 export function getSample(p, n) {
   const id = program(p);
